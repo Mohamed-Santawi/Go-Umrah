@@ -17,14 +17,38 @@ import {
   FaStar,
   FaStarHalfAlt,
 } from "react-icons/fa";
-
+const tripsinfo = [
+  {
+    id: 1,
+    img: trip1,
+    title: " رحلات عمرة كاملة",
+    description:
+      "باقات شاملة تتضمن التأشيرة والطيران والإقامة والمواصلات وزيارة المعالم",
+    link: "/trips-complete",
+  },
+  {
+    id: 2,
+    img: trip2,
+    title: "رحلات عمرة ترانزيت",
+    description: " باقات مخصصة للمسافرين العابرين عبر المملكة العربية السعودية",
+    link: "/trips-transit",
+  },
+  {
+    id: 3,
+    img: trip3,
+    title: "رحلات عمرة مرنة",
+    description:
+      "عمرة مرنة يمكنك تخصيصها حسب رغبتك من حيث المدة، الفندق، والخدمات، بما يتناسب مع ميزانيتك.",
+    link: "/trips-flexible",
+  },
+];
 const Trips = () => {
   return (
     <>
       <Header />
       <Hero
-        title="العمرات السياحية"
-        description="افضل العمرات السياحية في مكة المكرمة والمدينة المنورة"
+        title=" رحلات جو عمرة"
+        description="باقات متنوعة لرحلات العمرة تناسب جميع الاحتياجات والميزانيات"
         image={tripsHero}
       />
 
@@ -43,86 +67,30 @@ const Trips = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* Complete Umrah Trip Card */}
-            <div className="bg-white rounded-lg shadow-md overflow-hidden p-3">
-              <img
-                src={trip1}
-                alt="رحلات عمرة كاملة"
-                className="w-full h-48 object-cover rounded-md"
-              />
-              <div className="p-6">
-                <h3 className="text-xl font-semibold mb-3">رحلات عمرة كاملة</h3>
-                <p className="text-gray-600 mb-4">
-                  باقات شاملة تتضمن التأشيرة والطيران والإقامة والمواصلات وزيارة
-                  المعالم
-                </p>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#0c8a4d] font-bold">
-                    تبدأ من 5000 ريال
-                  </span>
-                  <Link
-                    to="/trips-complete"
-                    className="bg-[#0c8a4d] text-white px-4 py-2 rounded-md hover:bg-green-800 transition-colors"
-                  >
-                    عرض الباقات
-                  </Link>
+            {tripsinfo.map((trip) => (
+              <div
+                className="bg-white rounded-lg shadow-md overflow-hidden p-3"
+                key={trip.id}
+              >
+                <img
+                  src={trip.img}
+                  alt={trip.title}
+                  className="w-full h-48 object-cover rounded-md"
+                />
+                <div className="p-6">
+                  <h3 className="text-xl font-semibold mb-3">{trip.title}</h3>
+                  <p className="text-gray-600 mb-4">{trip.description}</p>
+                  <div className="flex justify-between items-center">
+                    <Link
+                      to={trip.link}
+                      className="bg-[#0c8a4d] text-white px-4 py-2 rounded-md hover:bg-green-800 transition-colors"
+                    >
+                      عرض الباقات
+                    </Link>
+                  </div>
                 </div>
               </div>
-            </div>
-
-            {/* Transit Umrah Trip Card */}
-            <div className="bg-white rounded-lg shadow-md overflow-hidden p-3">
-              <img
-                src={trip2}
-                alt="رحلات عمرة ترانزيت"
-                className="w-full h-48 object-cover rounded-md"
-              />
-              <div className="p-6">
-                <h3 className="text-xl font-semibold mb-3">
-                  رحلات عمرة ترانزيت
-                </h3>
-                <p className="text-gray-600 mb-4">
-                  باقات مخصصة للمسافرين العابرين عبر المملكة العربية السعودية
-                </p>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#0c8a4d] font-bold">
-                    تبدأ من 3000 ريال
-                  </span>
-                  <Link
-                    to="/trips-transit"
-                    className="bg-[#0c8a4d] text-white px-4 py-2 rounded-md hover:bg-green-800 transition-colors"
-                  >
-                    عرض الباقات
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* Flexible Umrah Trip Card */}
-            <div className="bg-white rounded-lg shadow-md overflow-hidden p-3">
-              <img
-                src={trip3}
-                alt="رحلات عمرة مرنة"
-                className="w-full h-48 object-cover rounded-md"
-              />
-              <div className="p-6">
-                <h3 className="text-xl font-semibold mb-3">رحلات عمرة مرنة</h3>
-                <p className="text-gray-600 mb-4">
-                   عمرة مرنة يمكنك تخصيصها حسب رغبتك من حيث المدة، الفندق،
-                  والخدمات، بما يتناسب مع ميزانيتك.{" "}
-                </p>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#0c8a4d] font-bold">
-                    تبدأ من 4000 ريال
-                  </span>
-                  <Link
-                    to="/trips-flexible"
-                    className="bg-[#0c8a4d] text-white px-4 py-2 rounded-md hover:bg-green-800 transition-colors"
-                  >
-                    عرض الباقات
-                  </Link>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>

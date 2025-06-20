@@ -23,6 +23,11 @@ import VisaApply from "./pages/VisaApply";
 import SubHotels from "./pages/SubHotels";
 import MakkahHotels from "./pages/MakkahHotels";
 import MadinahHotels from "./pages/MadinahHotels";
+import TripsComplete from "./pages/TripsComplete";
+import AdminLogin from "./pages/AdminLogin";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminProducts from "./pages/AdminProducts";
+import AdminProductStepperForm from "./pages/AdminProductStepperForm";
 
 function App() {
   return (
@@ -52,6 +57,14 @@ function App() {
                 <Route path="/makkah-hotels" element={<MakkahHotels />} />
                 <Route path="/madina-hotels" element={<MadinahHotels />} />
                 <Route path="/visa-apply" element={<VisaApply />} />
+                <Route path="/trips-complete" element={<TripsComplete />} />
+                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/products" element={<AdminProducts />} />
+                <Route
+                  path="/admin/products/create"
+                  element={<AdminProductStepperForm />}
+                />
               </Routes>
             </main>
           </div>
