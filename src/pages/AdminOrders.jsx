@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase/config";
+import AdminLayout from "../components/AdminLayout";
 
 const ADMIN_EMAIL = "taw3iaaa@gmail.com";
 
@@ -60,77 +61,39 @@ const AdminOrders = () => {
   );
 
   return (
-    <div className="min-h-screen flex bg-gray-100">
-      {/* Sidebar */}
-      <aside className="w-64 bg-white shadow-lg flex flex-col min-h-screen">
-        <div className="p-6 border-b">
-          <h2 className="text-2xl font-bold text-[#0c8a4d]">لوحة التحكم</h2>
-        </div>
-        <nav className="flex-1 p-4 space-y-2">
-          <a
-            href="/admin/dashboard"
-            className="block py-2 px-4 rounded hover:bg-gray-100"
-          >
-            الرئيسية
-          </a>
-          <a
-            href="/admin/products"
-            className="block py-2 px-4 rounded hover:bg-gray-100"
-          >
-            المنتجات
-          </a>
-          <a
-            href="/admin/orders"
-            className="block py-2 px-4 rounded hover:bg-gray-100 font-semibold text-[#0c8a4d]"
-          >
-            الطلبات
-          </a>
-          <a href="#" className="block py-2 px-4 rounded hover:bg-gray-100">
-            العملاء
-          </a>
-          <a href="#" className="block py-2 px-4 rounded hover:bg-gray-100">
-            الإعدادات
-          </a>
-        </nav>
-        <div className="p-4 border-t">
-          <button className="w-full bg-red-500 text-white py-2 rounded hover:bg-red-600 transition">
-            تسجيل الخروج
-          </button>
-        </div>
-      </aside>
-      {/* Main Content */}
-      <main className="flex-1 p-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-2xl font-bold text-[#0c8a4d]">الطلبات</h1>
-          <input
-            type="text"
-            placeholder="بحث برقم الطلب أو العميل أو الحالة..."
-            className="p-2 border rounded w-64"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="bg-white rounded-lg shadow overflow-x-auto">
-          <table className="min-w-full text-right">
-            <thead>
-              <tr className="bg-gray-100">
-                <th className="py-3 px-4 font-semibold">رقم الطلب</th>
-                <th className="py-3 px-4 font-semibold">العميل</th>
-                <th className="py-3 px-4 font-semibold">الحالة</th>
-                <th className="py-3 px-4 font-semibold">الإجمالي</th>
-                <th className="py-3 px-4 font-semibold">التاريخ</th>
-                <th className="py-3 px-4 font-semibold">إجراءات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredOrders.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-6 text-gray-500">
-                    لا توجد طلبات مطابقة.
-                  </td>
+    <AdminLayout>
+      <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+        <h1 className="text-2xl font-bold text-[#0c8a4d]">الطلبات</h1>
+        <input
+          type="text"
+          placeholder="بحث..."
+          className="p-2 border rounded w-full sm:w-auto sm:max-w-xs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {/* Loading/Error states can be added here if fetching from backend */}
+
+      {filteredOrders.length === 0 ? (
+        <div className="text-center py-6 text-gray-500">لا توجد طلبات.</div>
+      ) : (
+        <>
+          {/* Desktop Table */}
+          <div className="bg-white rounded-lg shadow overflow-x-auto hidden md:block">
+            <table className="min-w-full text-right">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="py-3 px-4 font-semibold">رقم الطلب</th>
+                  <th className="py-3 px-4 font-semibold">العميل</th>
+                  <th className="py-3 px-4 font-semibold">الحالة</th>
+                  <th className="py-3 px-4 font-semibold">الإجمالي</th>
+                  <th className="py-3 px-4 font-semibold">التاريخ</th>
+                  <th className="py-3 px-4 font-semibold">إجراءات</th>
                 </tr>
-              ) : (
-                filteredOrders.map((order) => (
+              </thead>
+              <tbody>
+                {filteredOrders.map((order) => (
                   <tr key={order.id} className="border-b">
                     <td className="py-3 px-4">{order.id}</td>
                     <td className="py-3 px-4">{order.customer}</td>
@@ -158,73 +121,116 @@ const AdminOrders = () => {
                       </button>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        {/* Order Details Modal */}
-        {showModal && selectedOrder && (
-          <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-lg relative">
-              <button
-                className="absolute top-2 left-2 text-gray-500 hover:text-gray-700 text-2xl"
-                onClick={() => setShowModal(false)}
-              >
-                &times;
-              </button>
-              <h2 className="text-xl font-bold mb-4 text-[#0c8a4d]">
-                تفاصيل الطلب
-              </h2>
-              <div className="mb-2">
-                <span className="font-semibold">رقم الطلب:</span>{" "}
-                {selectedOrder.id}
-              </div>
-              <div className="mb-2">
-                <span className="font-semibold">العميل:</span>{" "}
-                {selectedOrder.customer}
-              </div>
-              <div className="mb-2">
-                <span className="font-semibold">الحالة:</span>{" "}
-                {selectedOrder.status}
-              </div>
-              <div className="mb-2">
-                <span className="font-semibold">الإجمالي:</span>{" "}
-                {selectedOrder.total} ريال
-              </div>
-              <div className="mb-2">
-                <span className="font-semibold">التاريخ:</span>{" "}
-                {selectedOrder.date}
-              </div>
-              <div className="mb-2">
-                <span className="font-semibold">العنوان:</span>{" "}
-                {selectedOrder.address}
-              </div>
-              <div className="mb-2">
-                <span className="font-semibold">رقم الجوال:</span>{" "}
-                {selectedOrder.phone}
-              </div>
-              <div className="mb-4">
-                <span className="font-semibold">المنتجات:</span>
-                <ul className="list-disc pr-6 mt-2">
-                  {selectedOrder.items.map((item, idx) => (
-                    <li key={idx}>
-                      {item.name} × {item.qty} ({item.price} ريال)
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <button
-                className="bg-gray-200 px-6 py-2 rounded"
-                onClick={() => setShowModal(false)}
-              >
-                إغلاق
-              </button>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </main>
-    </div>
+
+          {/* Mobile Card List */}
+          <div className="grid grid-cols-1 gap-4 md:hidden">
+            {filteredOrders.map((order) => (
+              <div
+                key={order.id}
+                className="bg-white rounded-lg shadow p-4 space-y-3"
+              >
+                <div>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold text-gray-800">
+                        {order.customer}
+                      </p>
+                      <p className="text-sm text-gray-500">{order.id}</p>
+                    </div>
+                    <span
+                      className={`px-3 py-1 text-xs font-semibold rounded-full ${
+                        statusColors[order.status] || "bg-gray-200"
+                      }`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-lg font-bold text-[#0c8a4d]">
+                    {order.total} ريال
+                  </p>
+                </div>
+                <div className="border-t pt-3 flex justify-end">
+                  <button
+                    className="text-blue-600 hover:underline"
+                    onClick={() => {
+                      setSelectedOrder(order);
+                      setShowModal(true);
+                    }}
+                  >
+                    عرض التفاصيل
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Order Details Modal */}
+      {showModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-lg relative">
+            <button
+              className="absolute top-2 left-2 text-gray-500 hover:text-gray-700 text-2xl"
+              onClick={() => setShowModal(false)}
+            >
+              &times;
+            </button>
+            <h2 className="text-xl font-bold mb-4 text-[#0c8a4d]">
+              تفاصيل الطلب
+            </h2>
+            <div className="mb-2">
+              <span className="font-semibold">رقم الطلب:</span>{" "}
+              {selectedOrder.id}
+            </div>
+            <div className="mb-2">
+              <span className="font-semibold">العميل:</span>{" "}
+              {selectedOrder.customer}
+            </div>
+            <div className="mb-2">
+              <span className="font-semibold">الحالة:</span>{" "}
+              {selectedOrder.status}
+            </div>
+            <div className="mb-2">
+              <span className="font-semibold">الإجمالي:</span>{" "}
+              {selectedOrder.total} ريال
+            </div>
+            <div className="mb-2">
+              <span className="font-semibold">التاريخ:</span>{" "}
+              {selectedOrder.date}
+            </div>
+            <div className="mb-2">
+              <span className="font-semibold">العنوان:</span>{" "}
+              {selectedOrder.address}
+            </div>
+            <div className="mb-2">
+              <span className="font-semibold">رقم الجوال:</span>{" "}
+              {selectedOrder.phone}
+            </div>
+            <div className="mb-4">
+              <span className="font-semibold">المنتجات:</span>
+              <ul className="list-disc pr-6 mt-2">
+                {selectedOrder.items.map((item, idx) => (
+                  <li key={idx}>
+                    {item.name} × {item.qty} ({item.price} ريال)
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              className="bg-gray-200 px-6 py-2 rounded"
+              onClick={() => setShowModal(false)}
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
+      )}
+    </AdminLayout>
   );
 };
 

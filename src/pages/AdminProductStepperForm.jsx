@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage } from "../firebase/config";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, addDoc, updateDoc, doc } from "firebase/firestore";
 import {
   ref,
   uploadBytes,
@@ -10,6 +10,7 @@ import {
   deleteObject,
 } from "firebase/storage";
 import { FaUpload } from "react-icons/fa";
+import ImageUploader from "../components/ImageUploader";
 
 const ADMIN_EMAIL = "taw3iaaa@gmail.com";
 
@@ -25,10 +26,12 @@ const defaultProduct = {
   tags: "",
   images: [],
   options: [],
+  tripType: "",
 };
 
 const optionTypes = [
   { value: "list", label: "قائمة" },
+  { value: "radio", label: "اختيار (راديو)" },
   { value: "text", label: "نص" },
   { value: "number", label: "رقم" },
   { value: "date", label: "تاريخ" },
@@ -46,7 +49,13 @@ const steps = [
   "مراجعة وحفظ",
 ];
 
-const AdminProductStepperForm = () => {
+const tripTypeOptions = [
+  { value: "complete", label: "رحلة عمرة كاملة" },
+  { value: "transit", label: "رحلة عمرة ترانزيت" },
+  { value: "flexible", label: "رحلة عمرة مرنة" },
+];
+
+const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
   const [step, setStep] = useState(0);
   const [product, setProduct] = useState(defaultProduct);
   const [uploading, setUploading] = useState(false);
@@ -54,6 +63,8 @@ const AdminProductStepperForm = () => {
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef();
   const navigate = useNavigate();
+  const [loginStatus, setLoginStatus] = useState("");
+  const [toast, setToast] = useState("");
 
   // Auth check
   useEffect(() => {
@@ -64,6 +75,23 @@ const AdminProductStepperForm = () => {
     });
     return () => unsubscribe();
   }, [navigate]);
+
+  useEffect(() => {
+    if (auth.currentUser) {
+      setLoginStatus(`مسجل الدخول: ${auth.currentUser.email}`);
+    } else {
+      setLoginStatus("غير مسجل الدخول");
+    }
+  }, []);
+
+  // Pre-fill form if editing
+  useEffect(() => {
+    if (productToEdit) {
+      setProduct(productToEdit);
+    } else {
+      setProduct(defaultProduct);
+    }
+  }, [productToEdit]);
 
   // Handlers for all fields (same as before)
   const handleChange = (e) => {
@@ -81,7 +109,7 @@ const AdminProductStepperForm = () => {
       };
     });
   };
-  // Image upload
+  // Main product image upload logic (same as before)
   const handleImageUpload = async (e) => {
     const files = Array.from(e.target.files);
     setUploading(true);
@@ -123,6 +151,41 @@ const AdminProductStepperForm = () => {
     imgs.splice(to, 0, moved);
     setProduct((prev) => ({ ...prev, images: imgs }));
   };
+
+  // Option image upload logic
+  const handleOptionImageUpload = async (idx, e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const storageRef = ref(
+        storage,
+        `option-images/${Date.now()}_${file.name}`
+      );
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      setProduct((prev) => {
+        const options = [...prev.options];
+        options[idx].values = [url];
+        return { ...prev, options };
+      });
+    } catch {
+      setError("فشل رفع صورة الخيار. حاول مرة أخرى.");
+    }
+    setUploading(false);
+  };
+  const handleRemoveOptionImage = async (idx) => {
+    const url = product.options[idx].values[0];
+    if (url) {
+      // Try to delete from storage if possible (optional)
+      // You may want to store the ref for option images for full cleanup
+    }
+    setProduct((prev) => {
+      const options = [...prev.options];
+      options[idx].values = [];
+      return { ...prev, options };
+    });
+  };
   // Options/variants
   const addOption = () => {
     setProduct((prev) => ({
@@ -135,23 +198,29 @@ const AdminProductStepperForm = () => {
   };
   const updateOption = (idx, field, value) => {
     setProduct((prev) => {
-      const options = [...prev.options];
-      options[idx][field] = value;
-      return { ...prev, options };
+      const newOptions = [...prev.options];
+      newOptions[idx] = { ...newOptions[idx], [field]: value };
+      if (field === "type") {
+        newOptions[idx].values = [""];
+      }
+      return { ...prev, options: newOptions };
     });
   };
   const updateOptionValue = (idx, vIdx, value) => {
     setProduct((prev) => {
-      const options = [...prev.options];
-      options[idx].values[vIdx] = value;
-      return { ...prev, options };
+      const newOptions = [...prev.options];
+      const newValues = [...newOptions[idx].values];
+      newValues[vIdx] = value;
+      newOptions[idx] = { ...newOptions[idx], values: newValues };
+      return { ...prev, options: newOptions };
     });
   };
   const addOptionValue = (idx) => {
     setProduct((prev) => {
-      const options = [...prev.options];
-      options[idx].values.push("");
-      return { ...prev, options };
+      const newOptions = [...prev.options];
+      const newValues = [...newOptions[idx].values, ""];
+      newOptions[idx] = { ...newOptions[idx], values: newValues };
+      return { ...prev, options: newOptions };
     });
   };
   const removeOption = (idx) => {
@@ -162,9 +231,10 @@ const AdminProductStepperForm = () => {
   };
   const removeOptionValue = (idx, vIdx) => {
     setProduct((prev) => {
-      const options = [...prev.options];
-      options[idx].values.splice(vIdx, 1);
-      return { ...prev, options };
+      const newOptions = [...prev.options];
+      const newValues = newOptions[idx].values.filter((_, i) => i !== vIdx);
+      newOptions[idx] = { ...newOptions[idx], values: newValues };
+      return { ...prev, options: newOptions };
     });
   };
 
@@ -173,6 +243,10 @@ const AdminProductStepperForm = () => {
     if (step === 0) {
       if (!product.name || !product.description) {
         setError("الاسم والوصف مطلوبان.");
+        return false;
+      }
+      if (!product.tripType) {
+        setError("نوع الرحلة مطلوب.");
         return false;
       }
     }
@@ -189,38 +263,80 @@ const AdminProductStepperForm = () => {
   // Clean product before save
   const cleanProduct = (prod) => {
     const cleaned = { ...prod };
+    console.log("cleanProduct - original options:", cleaned.options);
+
     // Remove empty optional fields
     if (!cleaned.sku) delete cleaned.sku;
     if (!cleaned.inventory) delete cleaned.inventory;
     if (!cleaned.status) delete cleaned.status;
     if (!cleaned.tags) delete cleaned.tags;
     if (!cleaned.salePrice) delete cleaned.salePrice;
-    // Remove empty options
+
+    // Remove empty or invalid options
     if (Array.isArray(cleaned.options)) {
-      cleaned.options = cleaned.options.filter(
-        (opt) =>
-          opt &&
-          opt.label &&
-          (opt.type !== "list" || (opt.values && opt.values.some((v) => v)))
-      );
+      cleaned.options = cleaned.options.filter((opt) => {
+        console.log("Checking option:", opt);
+        if (!opt || !opt.label || opt.label.trim() === "") {
+          console.log("Removing option - no label");
+          return false; // All options must have a label.
+        }
+        if (opt.type === "list" || opt.type === "radio") {
+          // For lists and radios, ensure there's at least one non-empty value.
+          const validValues = opt.values.filter((v) => v && v.trim() !== "");
+          console.log("Valid values for", opt.label, ":", validValues);
+          if (validValues.length === 0) {
+            console.log("Removing option - no valid values");
+            return false;
+          }
+          opt.values = validValues; // Keep only the valid values
+        }
+        console.log("Keeping option:", opt.label);
+        return true; // Keep other option types if they have a label
+      });
     }
+
+    console.log("cleanProduct - final options:", cleaned.options);
+
     // Remove empty images
     if (Array.isArray(cleaned.images)) {
       cleaned.images = cleaned.images.filter((img) => img && img.url);
     }
     return cleaned;
   };
-
-  // Save product
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(""), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
+  // Save or Update product
   const handleSave = async () => {
+    if (!validateStep()) {
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       const cleaned = cleanProduct(product);
-      await addDoc(collection(db, "products"), cleaned);
-      navigate("/admin/products");
-    } catch {
-      setError("فشل حفظ المنتج. حاول مرة أخرى.");
+
+      if (productToEdit && productToEdit.id) {
+        // Update existing document
+        const productRef = doc(db, "products", productToEdit.id);
+        await updateDoc(productRef, cleaned);
+        setToast("تم تحديث المنتج بنجاح!");
+      } else {
+        // Create new document
+        const finalProduct = { ...cleaned, createdAt: new Date() };
+        await addDoc(collection(db, "products"), finalProduct);
+        setToast("تم إضافة المنتج بنجاح!");
+      }
+
+      if (onSave) {
+        onSave();
+      }
+    } catch (e) {
+      setError("فشل حفظ المنتج. يرجى المحاولة مرة أخرى.");
+      console.error("Firestore save error:", e);
     }
     setSaving(false);
   };
@@ -281,20 +397,23 @@ const AdminProductStepperForm = () => {
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">التصنيفات</label>
-              <div className="flex flex-wrap gap-2">
-                {categoriesList.map((cat) => (
-                  <label key={cat} className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={product.categories.includes(cat)}
-                      onChange={() => handleCategoryChange(cat)}
-                    />
-                    {cat}
-                  </label>
+              <label className="block mb-1 font-medium">نوع الرحلة *</label>
+              <select
+                name="tripType"
+                value={product.tripType}
+                onChange={handleChange}
+                className="w-full p-2 border rounded"
+                required
+              >
+                <option value="">اختر نوع الرحلة</option>
+                {tripTypeOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
+            <div></div>
             <div>
               <label className="block mb-1 font-medium">الوسوم</label>
               <input
@@ -305,83 +424,20 @@ const AdminProductStepperForm = () => {
                 placeholder="مثال: سريع، فاخر..."
               />
             </div>
-            <div>
-              <label className="block mb-1 font-medium">الحالة</label>
-              <select
-                name="status"
-                value={product.status}
-                onChange={handleChange}
-                className="w-full p-2 border rounded"
-              >
-                <option value="active">نشط</option>
-                <option value="inactive">غير نشط</option>
-              </select>
-            </div>
+            <div></div>
             {/* Images */}
             <div>
               <label className="block mb-1 font-medium">صور المنتج</label>
-              <label
-                htmlFor="product-image-upload"
-                className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:bg-gray-50 transition mb-2"
-              >
-                <FaUpload className="text-2xl text-[#0c8a4d] mb-2" />
-                <span className="text-gray-600">
-                  اضغط أو اسحب الصور هنا للرفع
-                </span>
-                <input
-                  id="product-image-upload"
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                  ref={fileInputRef}
-                  className="hidden"
-                />
-              </label>
-              {uploading && (
-                <div className="text-blue-600">جاري رفع الصور...</div>
-              )}
-              <div className="flex gap-2 flex-wrap mt-2">
-                {product.images.map((img, idx) => (
-                  <div key={idx} className="relative group">
-                    <img
-                      src={img.url}
-                      alt="img"
-                      className="w-20 h-20 object-cover rounded border"
-                    />
-                    <button
-                      type="button"
-                      className="absolute top-1 left-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-80 group-hover:opacity-100"
-                      onClick={() => handleRemoveImage(idx)}
-                      title="حذف الصورة"
-                    >
-                      ×
-                    </button>
-                    <div className="flex flex-col absolute bottom-1 right-1 gap-1">
-                      {idx > 0 && (
-                        <button
-                          type="button"
-                          className="bg-gray-200 rounded text-xs px-1"
-                          onClick={() => moveImage(idx, idx - 1)}
-                          title="أعلى"
-                        >
-                          ↑
-                        </button>
-                      )}
-                      {idx < product.images.length - 1 && (
-                        <button
-                          type="button"
-                          className="bg-gray-200 rounded text-xs px-1"
-                          onClick={() => moveImage(idx, idx + 1)}
-                          title="أسفل"
-                        >
-                          ↓
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ImageUploader
+                images={product.images}
+                onUpload={handleImageUpload}
+                onRemove={handleRemoveImage}
+                onReorder={moveImage}
+                uploading={uploading}
+                multiple={true}
+                label="اضغط أو اسحب الصور هنا للرفع"
+                accept="image/*"
+              />
             </div>
           </div>
         );
@@ -409,25 +465,6 @@ const AdminProductStepperForm = () => {
                 className="w-full p-2 border rounded"
               />
             </div>
-            <div>
-              <label className="block mb-1 font-medium">SKU</label>
-              <input
-                name="sku"
-                value={product.sku}
-                onChange={handleChange}
-                className="w-full p-2 border rounded"
-              />
-            </div>
-            <div>
-              <label className="block mb-1 font-medium">المخزون</label>
-              <input
-                name="inventory"
-                value={product.inventory}
-                onChange={handleChange}
-                type="number"
-                className="w-full p-2 border rounded"
-              />
-            </div>
           </div>
         );
       case 2:
@@ -445,7 +482,7 @@ const AdminProductStepperForm = () => {
                   {/* Delete option button */}
                   <button
                     type="button"
-                    className="absolute top-2 left-2 text-red-500 hover:text-red-700"
+                    className="cursor-pointer absolute top-2 left-2 text-red-500 hover:text-red-700"
                     onClick={() => removeOption(idx)}
                     title="حذف الخيار"
                   >
@@ -486,8 +523,11 @@ const AdminProductStepperForm = () => {
                     </label>
                   </div>
                   {/* Dynamic value input based on type */}
-                  {opt.type === "list" && (
+                  {(opt.type === "list" || opt.type === "radio") && (
                     <div className="space-y-2">
+                      <p className="text-xs text-gray-500">
+                        أضف القيم التي سيختار منها المستخدم.
+                      </p>
                       <div className="flex flex-wrap gap-2">
                         {opt.values.map((v, vIdx) => (
                           <div key={vIdx} className="flex gap-1 items-center">
@@ -502,7 +542,7 @@ const AdminProductStepperForm = () => {
                             />
                             <button
                               type="button"
-                              className="text-red-500"
+                              className="text-red-500 cursor-pointer"
                               onClick={() => removeOptionValue(idx, vIdx)}
                               title="حذف"
                             >
@@ -512,7 +552,7 @@ const AdminProductStepperForm = () => {
                         ))}
                         <button
                           type="button"
-                          className="bg-gray-200 px-2 rounded"
+                          className="bg-gray-200 px-2 rounded cursor-pointer"
                           onClick={() => addOptionValue(idx)}
                         >
                           إضافة قيمة
@@ -525,7 +565,6 @@ const AdminProductStepperForm = () => {
                       type="text"
                       className="w-full p-2 border rounded mt-2"
                       placeholder="نص..."
-                      disabled
                     />
                   )}
                   {opt.type === "number" && (
@@ -533,7 +572,6 @@ const AdminProductStepperForm = () => {
                       type="number"
                       className="w-full p-2 border rounded mt-2"
                       placeholder="رقم..."
-                      disabled
                     />
                   )}
                   {opt.type === "date" && (
@@ -541,7 +579,6 @@ const AdminProductStepperForm = () => {
                       type="date"
                       className="w-full p-2 border rounded mt-2"
                       placeholder="تاريخ..."
-                      disabled
                     />
                   )}
                   {opt.type === "time" && (
@@ -549,15 +586,21 @@ const AdminProductStepperForm = () => {
                       type="time"
                       className="w-full p-2 border rounded mt-2"
                       placeholder="وقت..."
-                      disabled
                     />
                   )}
                   {opt.type === "image" && (
-                    <input
-                      type="file"
+                    <ImageUploader
+                      images={
+                        opt.values && opt.values[0]
+                          ? [{ url: opt.values[0] }]
+                          : []
+                      }
+                      onUpload={(e) => handleOptionImageUpload(idx, e)}
+                      onRemove={() => handleRemoveOptionImage(idx)}
+                      uploading={uploading}
+                      multiple={false}
+                      label="ارفع صورة لهذا الخيار"
                       accept="image/*"
-                      className="w-full p-2 border rounded mt-2"
-                      disabled
                     />
                   )}
                   {opt.type === "file" && (
@@ -571,7 +614,7 @@ const AdminProductStepperForm = () => {
               ))}
               <button
                 type="button"
-                className="bg-[#0c8a4d] text-white px-4 py-2 rounded hover:bg-green-800"
+                className="bg-[#0c8a4d] cursor-pointer text-white px-4 py-2 rounded hover:bg-green-800"
                 onClick={addOption}
               >
                 إضافة خيار
@@ -603,17 +646,65 @@ const AdminProductStepperForm = () => {
                   </div>
                 </div>
               </div>
+              {/* Review Options */}
+              {product.options.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <h4 className="text-lg font-bold mb-3 text-gray-800">
+                    الخيارات المضافة
+                  </h4>
+                  <div className="space-y-4">
+                    {product.options.map((opt, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm"
+                      >
+                        <div className="flex justify-between items-center mb-2">
+                          <div className="font-bold text-gray-900">
+                            {opt.label}
+                            {opt.required && (
+                              <span className="text-red-500 ml-1.5">*</span>
+                            )}
+                          </div>
+                          <span className="bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+                            {optionTypes.find((t) => t.value === opt.type)
+                              ?.label || opt.type}
+                          </span>
+                        </div>
+                        {opt.values &&
+                          opt.values.length > 0 &&
+                          (opt.type === "list" || opt.type === "radio") && (
+                            <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
+                              {opt.values.map(
+                                (val, vIdx) =>
+                                  val && (
+                                    <span
+                                      key={vIdx}
+                                      className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium"
+                                    >
+                                      {val}
+                                    </span>
+                                  )
+                              )}
+                            </div>
+                          )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
             <div className="text-gray-700 mb-4">
               راجع جميع البيانات ثم اضغط حفظ لإضافة المنتج.
             </div>
+
             {saving ? (
               <div className="text-blue-600">جاري الحفظ...</div>
             ) : (
               <button
                 type="button"
-                className="bg-[#0c8a4d] text-white px-6 py-3 rounded hover:bg-green-800"
+                className="bg-[#0c8a4d] text-white cursor-pointer px-6 py-3 rounded hover:bg-green-800"
                 onClick={handleSave}
+                disabled={saving}
               >
                 حفظ المنتج
               </button>
@@ -626,42 +717,52 @@ const AdminProductStepperForm = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col items-center py-8">
-      <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg p-8">
-        <Stepper />
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (validateStep()) setStep(step + 1);
-          }}
-        >
-          {renderStep()}
-          {/* Navigation */}
-          <div className="flex justify-between mt-8">
-            {step > 0 && step < steps.length && (
-              <button
-                type="button"
-                className="px-6 py-2 rounded bg-gray-200"
-                onClick={() => setStep(step - 1)}
-              >
-                رجوع
-              </button>
+    <>
+      {/* Toast Message */}
+      {toast && (
+        <div className="fixed top-8 right-8 bg-green-500 text-white px-6 py-3 rounded shadow-lg z-50 transition-all duration-300">
+          {toast}
+        </div>
+      )}
+      <div className="min-h-screen bg-gray-100 flex flex-col items-center py-8">
+        <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg p-8">
+          {/* TEMP: Show login status for debugging */}
+          <div className="mb-4 text-sm text-blue-700">{loginStatus}</div>
+          <Stepper />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (validateStep()) setStep(step + 1);
+            }}
+          >
+            {renderStep()}
+            {/* Navigation */}
+            <div className="flex justify-between mt-8">
+              {step > 0 && step < steps.length && (
+                <button
+                  type="button"
+                  className="cursor-pointer px-6 py-2 rounded bg-gray-200"
+                  onClick={() => setStep(step - 1)}
+                >
+                  رجوع
+                </button>
+              )}
+              {step < steps.length - 1 && (
+                <button
+                  type="submit"
+                  className="cursor-pointer px-6 py-2 rounded bg-[#0c8a4d] text-white hover:bg-green-800"
+                >
+                  التالي
+                </button>
+              )}
+            </div>
+            {error && (
+              <div className="text-red-600 text-center mt-4">{error}</div>
             )}
-            {step < steps.length - 1 && (
-              <button
-                type="submit"
-                className="px-6 py-2 rounded bg-[#0c8a4d] text-white hover:bg-green-800"
-              >
-                التالي
-              </button>
-            )}
-          </div>
-          {error && (
-            <div className="text-red-600 text-center mt-4">{error}</div>
-          )}
-        </form>
+          </form>
+        </div>
       </div>
-    </div>
+    </>
   );
 };
 
