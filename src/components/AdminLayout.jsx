@@ -11,6 +11,7 @@ import {
   FaShoppingCart,
   FaUsers,
   FaCog,
+  FaList,
 } from "react-icons/fa";
 
 const AdminLayout = ({ children }) => {
@@ -26,6 +27,7 @@ const AdminLayout = ({ children }) => {
   const navLinks = [
     { to: "/admin/dashboard", text: "الرئيسية", icon: <FaTachometerAlt /> },
     { to: "/admin/products", text: "المنتجات", icon: <FaBoxOpen /> },
+    { to: "/admin/categories", text: "فئات الرحلات", icon: <FaList /> },
     { to: "#", text: "الطلبات", icon: <FaShoppingCart /> },
     { to: "#", text: "العملاء", icon: <FaUsers /> },
     { to: "#", text: "الإعدادات", icon: <FaCog /> },

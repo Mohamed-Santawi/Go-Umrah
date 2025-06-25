@@ -1,12 +1,11 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import tripsHero from "../assets/islamic/trips_hero.jpg";
 import Hero from "../components/Hero";
-import trip1 from "../assets/trips/trip1.jpg";
-import trip2 from "../assets/trips/trip2.jpg";
-import trip3 from "../assets/trips/trip3.jpg";
+import { db } from "../firebase/config";
+import { collection, getDocs } from "firebase/firestore";
 import {
   FaHotel,
   FaPlane,
@@ -17,32 +16,32 @@ import {
   FaStar,
   FaStarHalfAlt,
 } from "react-icons/fa";
-const tripsinfo = [
-  {
-    id: 1,
-    img: trip1,
-    title: " رحلات عمرة كاملة",
-    description:
-      "باقات شاملة تتضمن التأشيرة والطيران والإقامة والمواصلات وزيارة المعالم",
-    link: "/trips-complete",
-  },
-  {
-    id: 2,
-    img: trip2,
-    title: "رحلات عمرة ترانزيت",
-    description: " باقات مخصصة للمسافرين العابرين عبر المملكة العربية السعودية",
-    link: "/trips-transit",
-  },
-  {
-    id: 3,
-    img: trip3,
-    title: "رحلات عمرة مرنة",
-    description:
-      "عمرة مرنة يمكنك تخصيصها حسب رغبتك من حيث المدة، الفندق، والخدمات، بما يتناسب مع ميزانيتك.",
-    link: "/trips-flexible",
-  },
-];
+
 const Trips = () => {
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Fetch categories from Firebase
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, "categories"));
+        const categoriesData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setCategories(categoriesData);
+      } catch (err) {
+        setError("فشل في تحميل فئات الرحلات");
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchCategories();
+  }, []);
   return (
     <>
       <Header />
@@ -66,31 +65,46 @@ const Trips = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Complete Umrah Trip Card */}
-            {tripsinfo.map((trip) => (
-              <div
-                className="bg-white rounded-lg shadow-md overflow-hidden p-3"
-                key={trip.id}
-              >
-                <img
-                  src={trip.img}
-                  alt={trip.title}
-                  className="w-full h-48 object-cover rounded-md"
-                />
-                <div className="p-6">
-                  <h3 className="text-xl font-semibold mb-3">{trip.title}</h3>
-                  <p className="text-gray-600 mb-4">{trip.description}</p>
-                  <div className="flex justify-between items-center">
-                    <Link
-                      to={trip.link}
-                      className="bg-[#0c8a4d] text-white px-4 py-2 rounded-md hover:bg-green-800 transition-colors"
-                    >
-                      عرض الباقات
-                    </Link>
+            {/* Loading state */}
+            {loading ? (
+              <div className="col-span-full text-center text-gray-500">
+                جاري تحميل فئات الرحلات...
+              </div>
+            ) : error ? (
+              <div className="col-span-full text-center text-red-500">
+                {error}
+              </div>
+            ) : categories.length === 0 ? (
+              <div className="col-span-full text-center text-gray-500">
+                لا توجد فئات رحلات متاحة حالياً
+              </div>
+            ) : (
+              /* Dynamic Trip Categories */
+              categories.map((category) => (
+                <div
+                  className="bg-white rounded-lg shadow-md overflow-hidden p-3"
+                  key={category.id}
+                >
+                  <img
+                    src={category.imageUrl || "https://via.placeholder.com/400x200"}
+                    alt={category.name}
+                    className="w-full h-48 object-cover rounded-md"
+                  />
+                  <div className="p-6">
+                    <h3 className="text-xl font-semibold mb-3">{category.name}</h3>
+                    <p className="text-gray-600 mb-4">{category.description}</p>
+                    <div className="flex justify-between items-center">
+                      <Link
+                        to={`/trips/${category.slug}`}
+                        className="bg-[#0c8a4d] text-white px-4 py-2 rounded-md hover:bg-green-800 transition-colors"
+                      >
+                        عرض الباقات
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </section>
@@ -257,24 +271,15 @@ const Trips = () => {
                 استفد من عروضنا الحصرية على باقات العمرة المتنوعة
               </p>
               <div className="flex flex-wrap justify-center gap-4">
-                <Link
-                  to="/trips-complete"
-                  className="bg-[#0c8a4d] text-white px-6 py-3 rounded-md hover:bg-green-800 transition-colors"
-                >
-                  رحلات عمرة كاملة
-                </Link>
-                <Link
-                  to="/trips-transit"
-                  className="bg-[#0c8a4d] text-white px-6 py-3 rounded-md hover:bg-green-800 transition-colors"
-                >
-                  رحلات عمرة ترانزيت
-                </Link>
-                <Link
-                  to="/trips-flexible"
-                  className="bg-[#0c8a4d] text-white px-6 py-3 rounded-md hover:bg-green-800 transition-colors"
-                >
-                  رحلات عمرة مرنة
-                </Link>
+                {categories.map((category) => (
+                  <Link
+                    key={category.id}
+                    to={`/trips/${category.slug}`}
+                    className="bg-[#0c8a4d] text-white px-6 py-3 rounded-md hover:bg-green-800 transition-colors"
+                  >
+                    {category.name}
+                  </Link>
+                ))}
               </div>
             </div>
           </div>

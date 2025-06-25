@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage } from "../firebase/config";
-import { collection, addDoc, updateDoc, doc } from "firebase/firestore";
+import { collection, addDoc, updateDoc, doc, getDocs } from "firebase/firestore";
 import {
   ref,
   uploadBytes,
@@ -49,12 +49,6 @@ const steps = [
   "مراجعة وحفظ",
 ];
 
-const tripTypeOptions = [
-  { value: "complete", label: "رحلة عمرة كاملة" },
-  { value: "transit", label: "رحلة عمرة ترانزيت" },
-  { value: "flexible", label: "رحلة عمرة مرنة" },
-];
-
 const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
   const [step, setStep] = useState(0);
   const [product, setProduct] = useState(defaultProduct);
@@ -65,6 +59,26 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
   const navigate = useNavigate();
   const [loginStatus, setLoginStatus] = useState("");
   const [toast, setToast] = useState("");
+  const [tripCategories, setTripCategories] = useState([]);
+
+  // Fetch trip categories from Firebase
+  useEffect(() => {
+    const fetchTripCategories = async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, "categories"));
+        const categoriesData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          slug: doc.data().slug,
+          name: doc.data().name,
+        }));
+        setTripCategories(categoriesData);
+      } catch (err) {
+        console.error("Error fetching categories:", err);
+      }
+    };
+
+    fetchTripCategories();
+  }, []);
 
   // Auth check
   useEffect(() => {
@@ -406,9 +420,9 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                 required
               >
                 <option value="">اختر نوع الرحلة</option>
-                {tripTypeOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                {tripCategories.map((category) => (
+                  <option key={category.slug} value={category.slug}>
+                    {category.name}
                   </option>
                 ))}
               </select>
