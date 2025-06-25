@@ -348,6 +348,12 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
       if (onSave) {
         onSave();
       }
+
+      // Navigate to admin products page after successful save
+      setTimeout(() => {
+        navigate("/admin/products");
+      }, 1500); // Wait 1.5 seconds to show the success toast
+
     } catch (e) {
       setError("فشل حفظ المنتج. يرجى المحاولة مرة أخرى.");
       console.error("Firestore save error:", e);
@@ -374,10 +380,10 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
             >
               {idx + 1}
             </div>
-            <div className="text-xs mt-2 whitespace-nowrap">{s}</div>
+            <div className="mt-2 text-xs whitespace-nowrap">{s}</div>
           </div>
           {idx < steps.length - 1 && (
-            <div className="w-8 h-1 bg-gray-200 mx-2 rounded" />
+            <div className="w-8 h-1 mx-2 bg-gray-200 rounded" />
           )}
         </React.Fragment>
       ))}
@@ -457,7 +463,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
         );
       case 1:
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
               <label className="block mb-1 font-medium">السعر *</label>
               <input
@@ -491,12 +497,12 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
               {product.options.map((opt, idx) => (
                 <div
                   key={idx}
-                  className="bg-gray-50 p-3 rounded border relative"
+                  className="relative p-3 border rounded bg-gray-50"
                 >
                   {/* Delete option button */}
                   <button
                     type="button"
-                    className="cursor-pointer absolute top-2 left-2 text-red-500 hover:text-red-700"
+                    className="absolute text-red-500 cursor-pointer top-2 left-2 hover:text-red-700"
                     onClick={() => removeOption(idx)}
                     title="حذف الخيار"
                   >
@@ -522,7 +528,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                       onChange={(e) =>
                         updateOption(idx, "label", e.target.value)
                       }
-                      className="p-2 border rounded flex-1"
+                      className="flex-1 p-2 border rounded"
                       placeholder="اسم الخيار (مثال: اللون)"
                     />
                     <label className="flex items-center gap-1">
@@ -544,7 +550,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {opt.values.map((v, vIdx) => (
-                          <div key={vIdx} className="flex gap-1 items-center">
+                          <div key={vIdx} className="flex items-center gap-1">
                             <input
                               type="text"
                               value={v}
@@ -566,7 +572,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                         ))}
                         <button
                           type="button"
-                          className="bg-gray-200 px-2 rounded cursor-pointer"
+                          className="px-2 bg-gray-200 rounded cursor-pointer"
                           onClick={() => addOptionValue(idx)}
                         >
                           إضافة قيمة
@@ -577,28 +583,28 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                   {opt.type === "text" && (
                     <input
                       type="text"
-                      className="w-full p-2 border rounded mt-2"
+                      className="w-full p-2 mt-2 border rounded"
                       placeholder="نص..."
                     />
                   )}
                   {opt.type === "number" && (
                     <input
                       type="number"
-                      className="w-full p-2 border rounded mt-2"
+                      className="w-full p-2 mt-2 border rounded"
                       placeholder="رقم..."
                     />
                   )}
                   {opt.type === "date" && (
                     <input
                       type="date"
-                      className="w-full p-2 border rounded mt-2"
+                      className="w-full p-2 mt-2 border rounded"
                       placeholder="تاريخ..."
                     />
                   )}
                   {opt.type === "time" && (
                     <input
                       type="time"
-                      className="w-full p-2 border rounded mt-2"
+                      className="w-full p-2 mt-2 border rounded"
                       placeholder="وقت..."
                     />
                   )}
@@ -620,7 +626,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                   {opt.type === "file" && (
                     <input
                       type="file"
-                      className="w-full p-2 border rounded mt-2"
+                      className="w-full p-2 mt-2 border rounded"
                       disabled
                     />
                   )}
@@ -639,13 +645,13 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
       case 3:
         return (
           <div>
-            <div className="bg-gray-50 rounded-lg shadow p-4 mb-6">
+            <div className="p-4 mb-6 rounded-lg shadow bg-gray-50">
               <div className="flex gap-4">
                 {product.images[0] && (
                   <img
                     src={product.images[0].url}
                     alt="preview"
-                    className="w-24 h-24 object-cover rounded"
+                    className="object-cover w-24 h-24 rounded"
                   />
                 )}
                 <div>
@@ -662,17 +668,17 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
               </div>
               {/* Review Options */}
               {product.options.length > 0 && (
-                <div className="mt-4 pt-4 border-t border-gray-200">
-                  <h4 className="text-lg font-bold mb-3 text-gray-800">
+                <div className="pt-4 mt-4 border-t border-gray-200">
+                  <h4 className="mb-3 text-lg font-bold text-gray-800">
                     الخيارات المضافة
                   </h4>
                   <div className="space-y-4">
                     {product.options.map((opt, idx) => (
                       <div
                         key={idx}
-                        className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm"
+                        className="p-4 bg-white border border-gray-200 rounded-lg shadow-sm"
                       >
-                        <div className="flex justify-between items-center mb-2">
+                        <div className="flex items-center justify-between mb-2">
                           <div className="font-bold text-gray-900">
                             {opt.label}
                             {opt.required && (
@@ -693,7 +699,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                                   val && (
                                     <span
                                       key={vIdx}
-                                      className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium"
+                                      className="px-3 py-1 text-sm font-medium text-green-800 bg-green-100 rounded-full"
                                     >
                                       {val}
                                     </span>
@@ -707,7 +713,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                 </div>
               )}
             </div>
-            <div className="text-gray-700 mb-4">
+            <div className="mb-4 text-gray-700">
               راجع جميع البيانات ثم اضغط حفظ لإضافة المنتج.
             </div>
 
@@ -734,12 +740,12 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
     <>
       {/* Toast Message */}
       {toast && (
-        <div className="fixed top-8 right-8 bg-green-500 text-white px-6 py-3 rounded shadow-lg z-50 transition-all duration-300">
+        <div className="fixed z-50 px-6 py-3 text-white transition-all duration-300 bg-green-500 rounded shadow-lg top-8 right-8">
           {toast}
         </div>
       )}
-      <div className="min-h-screen bg-gray-100 flex flex-col items-center py-8">
-        <div className="w-full max-w-2xl bg-white rounded-lg shadow-lg p-8">
+      <div className="flex flex-col items-center min-h-screen py-8 bg-gray-100">
+        <div className="w-full max-w-2xl p-8 bg-white rounded-lg shadow-lg">
           {/* TEMP: Show login status for debugging */}
           <div className="mb-4 text-sm text-blue-700">{loginStatus}</div>
           <Stepper />
@@ -755,7 +761,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
               {step > 0 && step < steps.length && (
                 <button
                   type="button"
-                  className="cursor-pointer px-6 py-2 rounded bg-gray-200"
+                  className="px-6 py-2 bg-gray-200 rounded cursor-pointer"
                   onClick={() => setStep(step - 1)}
                 >
                   رجوع
@@ -771,7 +777,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
               )}
             </div>
             {error && (
-              <div className="text-red-600 text-center mt-4">{error}</div>
+              <div className="mt-4 text-center text-red-600">{error}</div>
             )}
           </form>
         </div>
