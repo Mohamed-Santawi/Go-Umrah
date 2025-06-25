@@ -215,7 +215,15 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
       const newOptions = [...prev.options];
       newOptions[idx] = { ...newOptions[idx], [field]: value };
       if (field === "type") {
-        newOptions[idx].values = [""];
+        // Initialize values array based on option type
+        if (value === "list" || value === "radio") {
+          newOptions[idx].values = [""]; // Start with one empty value for user to fill
+        } else if (value === "image") {
+          newOptions[idx].values = []; // Empty for image upload
+        } else {
+          // For text, number, date, time, file - no predefined values needed
+          newOptions[idx].values = [];
+        }
       }
       return { ...prev, options: newOptions };
     });
@@ -286,26 +294,43 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
     if (!cleaned.tags) delete cleaned.tags;
     if (!cleaned.salePrice) delete cleaned.salePrice;
 
-    // Remove empty or invalid options
+    // Clean options but don't remove valid ones
     if (Array.isArray(cleaned.options)) {
       cleaned.options = cleaned.options.filter((opt) => {
         console.log("Checking option:", opt);
+        
+        // Must have a label
         if (!opt || !opt.label || opt.label.trim() === "") {
           console.log("Removing option - no label");
-          return false; // All options must have a label.
+          return false;
         }
+        
+        // For list and radio types, ensure there's at least one non-empty value
         if (opt.type === "list" || opt.type === "radio") {
-          // For lists and radios, ensure there's at least one non-empty value.
-          const validValues = opt.values.filter((v) => v && v.trim() !== "");
+          if (!opt.values || !Array.isArray(opt.values)) {
+            opt.values = [];
+          }
+          const validValues = opt.values.filter((v) => v && typeof v === 'string' && v.trim() !== "");
           console.log("Valid values for", opt.label, ":", validValues);
           if (validValues.length === 0) {
-            console.log("Removing option - no valid values");
+            console.log("Removing option - no valid values for list/radio");
             return false;
           }
           opt.values = validValues; // Keep only the valid values
+        } else {
+          // For other types (text, number, date, time, file, image), ensure values is an array
+          if (!opt.values || !Array.isArray(opt.values)) {
+            opt.values = [];
+          }
+          // For image type, filter out empty values
+          if (opt.type === "image") {
+            opt.values = opt.values.filter((v) => v && typeof v === 'string' && v.trim() !== "");
+          }
+          // For text, number, date, time, file - they don't need values array content
         }
-        console.log("Keeping option:", opt.label);
-        return true; // Keep other option types if they have a label
+        
+        console.log("Keeping option:", opt.label, "with type:", opt.type);
+        return true;
       });
     }
 
