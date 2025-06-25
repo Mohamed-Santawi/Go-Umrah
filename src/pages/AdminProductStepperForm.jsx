@@ -294,42 +294,33 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
     if (!cleaned.tags) delete cleaned.tags;
     if (!cleaned.salePrice) delete cleaned.salePrice;
 
-    // Clean options but don't remove valid ones
+    // Simply keep all options that have a label - don't be too aggressive with filtering
     if (Array.isArray(cleaned.options)) {
       cleaned.options = cleaned.options.filter((opt) => {
         console.log("Checking option:", opt);
         
-        // Must have a label
+        // Only remove if completely empty or no label
         if (!opt || !opt.label || opt.label.trim() === "") {
           console.log("Removing option - no label");
           return false;
         }
         
-        // For list and radio types, ensure there's at least one non-empty value
-        if (opt.type === "list" || opt.type === "radio") {
-          if (!opt.values || !Array.isArray(opt.values)) {
-            opt.values = [];
-          }
-          const validValues = opt.values.filter((v) => v && typeof v === 'string' && v.trim() !== "");
-          console.log("Valid values for", opt.label, ":", validValues);
-          if (validValues.length === 0) {
-            console.log("Removing option - no valid values for list/radio");
-            return false;
-          }
-          opt.values = validValues; // Keep only the valid values
-        } else {
-          // For other types (text, number, date, time, file, image), ensure values is an array
-          if (!opt.values || !Array.isArray(opt.values)) {
-            opt.values = [];
-          }
-          // For image type, filter out empty values
-          if (opt.type === "image") {
-            opt.values = opt.values.filter((v) => v && typeof v === 'string' && v.trim() !== "");
-          }
-          // For text, number, date, time, file - they don't need values array content
+        // Ensure values is always an array
+        if (!opt.values || !Array.isArray(opt.values)) {
+          opt.values = [];
         }
         
-        console.log("Keeping option:", opt.label, "with type:", opt.type);
+        // For list and radio types, only remove if they have no values at all
+        if (opt.type === "list" || opt.type === "radio") {
+          const validValues = opt.values.filter((v) => v && typeof v === 'string' && v.trim() !== "");
+          if (validValues.length === 0) {
+            console.log("Removing list/radio option - no valid values");
+            return false;
+          }
+          opt.values = validValues;
+        }
+        
+        console.log("Keeping option:", opt.label, "with type:", opt.type, "values:", opt.values);
         return true;
       });
     }
@@ -356,7 +347,9 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
     setSaving(true);
     setError("");
     try {
+      console.log("Original product before cleaning:", product);
       const cleaned = cleanProduct(product);
+      console.log("Cleaned product before save:", cleaned);
 
       if (productToEdit && productToEdit.id) {
         // Update existing document
@@ -366,6 +359,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
       } else {
         // Create new document
         const finalProduct = { ...cleaned, createdAt: new Date() };
+        console.log("Final product to save:", finalProduct);
         await addDoc(collection(db, "products"), finalProduct);
         setToast("تم إضافة المنتج بنجاح!");
       }
