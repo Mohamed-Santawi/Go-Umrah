@@ -16,7 +16,60 @@ const AdminProducts = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
+  const [tripCategories, setTripCategories] = useState([]);
   const navigate = useNavigate();
+
+  // Fetch trip categories to get proper display names
+  const fetchTripCategories = async () => {
+    try {
+      const querySnapshot = await getDocs(collection(db, "categories"));
+      const categoriesData = querySnapshot.docs.map((doc) => ({
+        id: doc.id,
+        slug: doc.data().slug,
+        name: doc.data().name,
+      }));
+      setTripCategories(categoriesData);
+    } catch (err) {
+      console.error("Error fetching categories:", err);
+    }
+  };
+
+  // Get trip type display name
+  const getTripTypeDisplayName = (tripType) => {
+    if (!tripType) return "غير محدد";
+    
+    // Find the category by slug
+    const category = tripCategories.find(cat => cat.slug === tripType);
+    if (category) {
+      return category.name;
+    }
+    
+    // Fallback to hardcoded mappings for common types
+    switch (tripType) {
+      case "complete":
+        return "عمرة كاملة";
+      case "transit":
+        return "عمرة ترانزيت";
+      case "flexible":
+        return "عمرة مرنة";
+      default:
+        return tripType || "غير محدد";
+    }
+  };
+
+  // Get trip type CSS classes
+  const getTripTypeClasses = (tripType) => {
+    switch (tripType) {
+      case "complete":
+        return "bg-blue-100 text-blue-700";
+      case "transit":
+        return "bg-purple-100 text-purple-700";
+      case "flexible":
+        return "bg-yellow-100 text-yellow-700";
+      default:
+        return "bg-gray-100 text-gray-700";
+    }
+  };
 
   // Define fetchProducts at the component level so it can be reused
   const fetchProducts = async () => {
@@ -49,6 +102,7 @@ const AdminProducts = () => {
   // Fetch products only on initial component mount
   useEffect(() => {
     fetchProducts();
+    fetchTripCategories();
   }, []);
 
   // Open form for adding a new product
@@ -109,7 +163,7 @@ const AdminProducts = () => {
 
   return (
     <AdminLayout>
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex items-center justify-between mb-8">
         <h1 className="text-2xl font-bold text-[#0c8a4d]">المنتجات</h1>
         <button
           className="cursor-pointer bg-[#0c8a4d] text-white px-6 py-2 rounded-md hover:bg-green-800 transition-colors"
@@ -129,65 +183,51 @@ const AdminProducts = () => {
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="bg-white rounded-lg shadow overflow-x-auto hidden md:block">
+          <div className="hidden overflow-x-auto bg-white rounded-lg shadow md:block">
             <table className="min-w-full text-right">
               <thead>
                 <tr className="bg-gray-100">
-                  <th className="py-3 px-4 font-semibold">صورة المنتج</th>
-                  <th className="py-3 px-4 font-semibold">اسم المنتج</th>
-                  <th className="py-3 px-4 font-semibold">السعر</th>
-                  <th className="py-3 px-4 font-semibold">نوع الرحلة</th>
-                  <th className="py-3 px-4 font-semibold">إجراءات</th>
+                  <th className="px-4 py-3 font-semibold">صورة المنتج</th>
+                  <th className="px-4 py-3 font-semibold">اسم المنتج</th>
+                  <th className="px-4 py-3 font-semibold">السعر</th>
+                  <th className="px-4 py-3 font-semibold">نوع الرحلة</th>
+                  <th className="px-4 py-3 font-semibold">إجراءات</th>
                 </tr>
               </thead>
               <tbody>
                 {products.map((product) => (
                   <tr key={product.id} className="border-b">
-                    <td className="py-3 px-4">
+                    <td className="px-4 py-3">
                       <img
                         src={
                           product.images?.[0]?.url ||
                           "https://via.placeholder.com/40"
                         }
                         alt={product.name}
-                        className="w-10 h-10 rounded-md object-cover"
+                        className="object-cover w-10 h-10 rounded-md"
                       />
                     </td>
-                    <td className="py-3 px-4">{product.name}</td>
-                    <td className="py-3 px-4">{product.price} ريال</td>
-                    <td className="py-3 px-4">
+                    <td className="px-4 py-3">{product.name}</td>
+                    <td className="px-4 py-3">{product.price} ريال</td>
+                    <td className="px-4 py-3">
                       <span
-                        className={
-                          product.tripType === "complete"
-                            ? "bg-blue-100 text-blue-700"
-                            : product.tripType === "transit"
-                            ? "bg-purple-100 text-purple-700"
-                            : product.tripType === "flexible"
-                            ? "bg-yellow-100 text-yellow-700"
-                            : "bg-gray-100 text-gray-700"
-                        }
+                        className={`px-2 py-1 text-xs rounded-full ${getTripTypeClasses(product.tripType)}`}
                       >
-                        {product.tripType === "complete"
-                          ? "رحلة كاملة"
-                          : product.tripType === "transit"
-                          ? "رحلة تحويل"
-                          : product.tripType === "flexible"
-                          ? "رحلة مرنة"
-                          : "غير محدد"}
+                        {getTripTypeDisplayName(product.tripType)}
                       </span>
                     </td>
 
-                    <td className="py-3 px-4 space-x-4 space-x-reverse">
+                    <td className="px-4 py-3 space-x-4 space-x-reverse">
                       <div className="flex items-center gap-4">
                         <button
-                          className="cursor-pointer text-blue-600 hover:underline"
+                          className="text-blue-600 cursor-pointer hover:underline"
                           onClick={() => handleEdit(product)}
                           disabled={actionLoading}
                         >
                           تعديل
                         </button>
                         <button
-                          className="cursor-pointer text-red-600 hover:underline"
+                          className="text-red-600 cursor-pointer hover:underline"
                           onClick={() => handleDelete(product)}
                           disabled={actionLoading}
                         >
@@ -206,7 +246,7 @@ const AdminProducts = () => {
             {products.map((product) => (
               <div
                 key={product.id}
-                className="bg-white rounded-lg shadow p-4 space-y-3"
+                className="p-4 space-y-3 bg-white rounded-lg shadow"
               >
                 <div className="flex items-center gap-4">
                   <img
@@ -215,7 +255,7 @@ const AdminProducts = () => {
                       "https://via.placeholder.com/60"
                     }
                     alt={product.name}
-                    className="w-16 h-16 rounded-md object-cover flex-shrink-0"
+                    className="flex-shrink-0 object-cover w-16 h-16 rounded-md"
                   />
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-800 break-words">
@@ -226,36 +266,22 @@ const AdminProducts = () => {
                     </p>
                   </div>
                 </div>
-                <div className="border-t pt-3 flex justify-between items-center">
+                <div className="flex items-center justify-between pt-3 border-t">
                   <span
-                    className={`px-3 py-1 text-xs rounded-full ${
-                      product.tripType === "complete"
-                        ? "bg-blue-100 text-blue-700"
-                        : product.tripType === "transit"
-                        ? "bg-purple-100 text-purple-700"
-                        : product.tripType === "flexible"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-gray-100 text-gray-700"
-                    }`}
+                    className={`px-3 py-1 text-xs rounded-full ${getTripTypeClasses(product.tripType)}`}
                   >
-                    {product.tripType === "complete"
-                      ? "رحلة كاملة"
-                      : product.tripType === "transit"
-                      ? "رحلة تحويل"
-                      : product.tripType === "flexible"
-                      ? "رحلة مرنة"
-                      : "غير محدد"}
+                    {getTripTypeDisplayName(product.tripType)}
                   </span>
                   <div className="flex items-center gap-4">
                     <button
-                      className="cursor-pointer text-blue-600 hover:underline"
+                      className="text-blue-600 cursor-pointer hover:underline"
                       onClick={() => handleEdit(product)}
                       disabled={actionLoading}
                     >
                       تعديل
                     </button>
                     <button
-                      className="cursor-pointer text-red-600 hover:underline"
+                      className="text-red-600 cursor-pointer hover:underline"
                       onClick={() => handleDelete(product)}
                       disabled={actionLoading}
                     >
@@ -270,10 +296,10 @@ const AdminProducts = () => {
       )}
 
       {showForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
           <div className=" bg-white rounded-lg shadow-lg p-8 w-full max-w-2xl relative overflow-y-auto max-h-[90vh]">
             <button
-              className="cursor-pointer absolute top-2 left-2 text-gray-500 hover:text-gray-700 text-2xl"
+              className="absolute text-2xl text-gray-500 cursor-pointer top-2 left-2 hover:text-gray-700"
               onClick={() => setShowForm(false)}
             >
               &times;
