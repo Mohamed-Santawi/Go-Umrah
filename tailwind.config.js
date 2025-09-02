@@ -3,22 +3,18 @@ export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
-      keyframes: {
-        floatUp: {
-          "0%": { transform: "translateY(0)", opacity: "0.8" },
-          "50%": { opacity: "1" },
-          "100%": { transform: "translateY(-100vh)", opacity: "0" },
-        },
-      },
-      animation: {
-        floatUp: "floatUp 20s linear infinite",
-      },
       fontFamily: {
         cairo: ["Cairo", "sans-serif"],
       },
       colors: {
-        // Corrected from `color` to `colors`
-        main: "#0c8a4d", // Use as text-text-color in Tailwind
+        main: "hsl(173,100%,25%)",
+        "custom-green-800": "hsl(173,100%,25%)",
+        sub: "hsl(45,85%,60%)",
+        facebook: "#1877F2",
+        twitter: "#1DA1F2",
+        instagram: "#E4405F",
+        linkedin: "#0077B5",
+        youtube: "#FF0000",
       },
     },
   },

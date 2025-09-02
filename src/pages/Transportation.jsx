@@ -1,197 +1,179 @@
-import React from "react";
+import { motion } from "framer-motion";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import transportationHero from "../assets/islamic/transportation_hero.jpg";
-import Hero from "../components/Hero";
-const Transportation = () => {
-  const services = [
-    {
-      title: "نقل من المطار",
-      description: "خدمة نقل مريحة من المطار إلى الفندق مع سائقين محترفين",
-      icon: "fas fa-plane-arrival",
-    },
-    {
-      title: "نقل داخلي",
-      description: "تنقلات داخلية مريحة بين المواقع المقدسة",
-      icon: "fas fa-car",
-    },
-    {
-      title: "رحلات يومية",
-      description: "رحلات منظمة إلى المواقع المقدسة والمزارات",
-      icon: "fas fa-route",
-    },
-    {
-      title: "سائق خاص",
-      description: "خدمة سائق خاص مع مركبات فاخرة",
-      icon: "fas fa-user-tie",
-    },
-  ];
+import { Link } from "react-router-dom";
 
-  const vehicles = [
-    {
-      type: "سيارات فاخرة",
-      description: "سيارات حديثة ومريحة للعائلات الصغيرة",
-      capacity: "4-6 أشخاص",
-      features: ["تكييف", "وسائد مريحة", "مساحة للأمتعة"],
-      image: "/img/luxury-car.jpg",
-    },
-    {
-      type: "فانات",
-      description: "فانات مريحة للعائلات المتوسطة",
-      capacity: "8-12 شخص",
-      features: ["تكييف", "مساحة واسعة", "تلفاز", "مقاعد مريحة"],
-      image: "/img/van.jpg",
-    },
-    {
-      type: "باصات",
-      description: "باصات حديثة للجماعات الكبيرة",
-      capacity: "30-45 شخص",
-      features: ["تكييف مركزي", "حمام", "تلفاز", "مقاعد مريحة"],
-      image: "/img/bus.jpg",
-    },
-  ];
+const Transportation = () => {
+  const fadeInUp = {
+    initial: { opacity: 0, y: 100 },
+    whileInView: { opacity: 1, y: 50 },
+    viewport: { once: true },
+    transition: { duration: 0.8 },
+  };
 
   return (
-    <>
+    <div dir="rtl">
       <Header />
-      <main className="pt-16 md:pt-20">
-        <Hero
-          title="خدمات النقل"
-          description="خدمات النقل في جو عمرة"
-          image={transportationHero}
-        />
-
-        {/* Services Section */}
-        <section className="py-12 sm:py-16 bg-gray-50">
-          <div className="container mx-auto px-4">
-            <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">
-              خدماتنا
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 md:gap-8">
-              {services.map((service, index) => (
-                <div
-                  key={index}
-                  className="bg-white p-4 sm:p-6 rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300"
-                >
-                  <div className="text-[#0c8a4d] text-2xl sm:text-3xl mb-3 sm:mb-4">
-                    <i className={service.icon}></i>
-                  </div>
-                  <h3 className="text-lg sm:text-xl font-bold mb-2">
-                    {service.title}
-                  </h3>
-                  <p className="text-sm sm:text-base text-gray-600">
-                    {service.description}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Vehicles Section */}
-        <section className="py-12 sm:py-16">
-          <div className="container mx-auto px-4">
-            <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">
-              أسطولنا
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {vehicles.map((vehicle, index) => (
-                <div
-                  key={index}
-                  className="bg-white rounded-lg overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300"
-                >
-                  <img
-                    src={vehicle.image}
-                    alt={vehicle.type}
-                    className="w-full h-40 sm:h-48 object-cover"
-                  />
-                  <div className="p-4 sm:p-6">
-                    <h3 className="text-lg sm:text-xl font-bold mb-2">
-                      {vehicle.type}
-                    </h3>
-                    <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
-                      {vehicle.description}
-                    </p>
-                    <p className="text-[#0c8a4d] font-semibold mb-3 sm:mb-4 text-sm sm:text-base">
-                      السعة: {vehicle.capacity}
-                    </p>
-                    <ul className="space-y-1 sm:space-y-2">
-                      {vehicle.features.map((feature, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-center text-gray-600 text-sm sm:text-base"
-                        >
-                          <i className="fas fa-check text-[#0c8a4d] ml-2"></i>
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Features Section */}
-        <section className="py-12 sm:py-16 bg-gray-50">
-          <div className="container mx-auto px-4">
-            <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">
-              مميزاتنا
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
-              <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
-                <div className="text-[#0c8a4d] text-2xl sm:text-3xl mb-3 sm:mb-4">
-                  <i className="fas fa-shield-alt"></i>
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold mb-2">
-                  سائقين محترفين
-                </h3>
-                <p className="text-sm sm:text-base text-gray-600">
-                  سائقين ذوي خبرة عالية ومعرفة جيدة بالطرق والمواقع المقدسة
-                </p>
-              </div>
-              <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
-                <div className="text-[#0c8a4d] text-2xl sm:text-3xl mb-3 sm:mb-4">
-                  <i className="fas fa-clock"></i>
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold mb-2">خدمة 24/7</h3>
-                <p className="text-sm sm:text-base text-gray-600">
-                  خدمة متواصلة على مدار الساعة لضمان راحة وسلامة ضيوفنا
-                </p>
-              </div>
-              <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
-                <div className="text-[#0c8a4d] text-2xl sm:text-3xl mb-3 sm:mb-4">
-                  <i className="fas fa-hand-holding-usd"></i>
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold mb-2">
-                  أسعار تنافسية
-                </h3>
-                <p className="text-sm sm:text-base text-gray-600">
-                  أسعار مناسبة مع ضمان أفضل جودة للخدمة
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Section */}
-        <section className="py-12 sm:py-16 bg-[#0c8a4d] text-white">
-          <div className="container mx-auto px-4 text-center">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4">
-              احجز خدمة النقل الآن
-            </h2>
-            <p className="text-lg sm:text-xl mb-6 sm:mb-8 px-4">
-              نقدم أفضل خدمات النقل لضيوف الرحمن بأسعار مناسبة
+      <main className="bg-gray-50 py-20 px-4">
+        <div className="container mx-auto">
+          <motion.div className="text-center mb-16" {...fadeInUp}>
+            <h1
+              className="text-4xl md:text-5xl font-extrabold relative mb-6"
+              style={{ color: "hsl(173,100%,25%)" }}
+            >
+              خدمات النقل
+              <span className="absolute bottom-[-10px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
+            </h1>
+            <p className="text-lg text-gray-500 mt-4 max-w-3xl mx-auto">
+              نوفر لكم حلول نقل متكاملة ومريحة لتسهيل تنقلاتكم خلال رحلتكم، سواء
+              بين المدن أو داخلها، لضمان وصولكم إلى وجهاتكم بيسر وأمان.
             </p>
-            <button className="bg-white text-[#0c8a4d] px-6 sm:px-8 py-2 sm:py-3 rounded-md hover:bg-gray-100 transition-colors duration-300 text-sm sm:text-base">
-              تواصل معنا
-            </button>
+          </motion.div>
+
+          <div className="grid md:grid-cols-2 gap-12 max-w-4xl mx-auto">
+            <motion.div {...fadeInUp}>
+              <Link to="/transportation/land">
+                <div
+                  className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 p-8 text-center h-full flex flex-col items-center justify-center border-t-4"
+                  style={{ borderColor: "hsl(173,100%,25%)" }}
+                >
+                  {/* Rest of the land transport card content remains the same */}
+                  <div
+                    className="p-4 rounded-full mb-6"
+                    style={{ backgroundColor: "hsl(173,100%,10%)" }}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-10 w-10 text-white"
+                    >
+                      <path d="M8 6v6"></path>
+                      <path d="M15 6v6"></path>
+                      <path d="M2 12h19.6"></path>
+                      <path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"></path>
+                      <circle cx="7" cy="18" r="2"></circle>
+                      <path d="M9 18h5"></path>
+                      <circle cx="16" cy="18" r="2"></circle>
+                    </svg>
+                  </div>
+                  <h3
+                    className="text-2xl font-bold mb-3"
+                    style={{ color: "hsl(173,100%,25%)" }}
+                  >
+                    النقل البري
+                  </h3>
+                  <p className="text-gray-600 flex-grow mb-6">
+                    أسطول من السيارات الخاصة والحافلات الحديثة والمكيفة لخدمتكم
+                    في التنقل من المطار للفنادق وبين المشاعر المقدسة بكل راحة
+                    وخصوصية.
+                  </p>
+                  <span
+                    className="inline-flex items-center px-4 py-2 rounded-full text-white transition-all duration-300 hover:scale-105"
+                    style={{
+                      backgroundColor: "hsl(173,100%,25%)",
+                    }}
+                  >
+                    اكتشف الخدمات
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="mr-2 h-5 w-5 transition-transform group-hover:translate-x-1"
+                    >
+                      <path d="m12 19-7-7 7-7"></path>
+                      <path d="M19 12H5"></path>
+                    </svg>
+                  </span>
+                </div>
+              </Link>
+            </motion.div>
+
+            <motion.div {...fadeInUp}>
+              <Link to="/transportation/haramain-train">
+                <div
+                  className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 p-8 text-center h-full flex flex-col items-center justify-center border-t-4"
+                  style={{ borderColor: "hsl(173,100%,25%)" }}
+                >
+                  {/* Rest of the train card content remains the same */}
+                  <div
+                    className="p-4 rounded-full mb-6"
+                    style={{ backgroundColor: "hsl(173,100%,10%)" }}
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-10 w-10 text-white"
+                    >
+                      <rect width="16" height="16" x="4" y="3" rx="2"></rect>
+                      <path d="M4 11h16"></path>
+                      <path d="M12 3v8"></path>
+                      <path d="m8 19-2 3"></path>
+                      <path d="m18 22-2-3"></path>
+                      <path d="M8 15h0"></path>
+                      <path d="M16 15h0"></path>
+                    </svg>
+                  </div>
+                  <h3
+                    className="text-2xl font-bold mb-3"
+                    style={{ color: "hsl(173,100%,25%)" }}
+                  >
+                    قطار الحرمين
+                  </h3>
+                  <p className="text-gray-600 flex-grow mb-6">
+                    تجربة سفر عصرية وسريعة بين مكة المكرمة والمدينة المنورة.
+                    احجزوا تذاكركم بسهولة وانعموا برحلة هادئة ومريحة.
+                  </p>
+                  <span
+                    className="inline-flex items-center px-4 py-2 rounded-full text-white transition-all duration-300 hover:scale-105"
+                    style={{
+                      backgroundColor: "hsl(173,100%,25%)",
+                    }}
+                  >
+                    اكتشف الخدمات
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="mr-2 h-5 w-5 transition-transform group-hover:translate-x-1"
+                    >
+                      <path d="m12 19-7-7 7-7"></path>
+                      <path d="M19 12H5"></path>
+                    </svg>
+                  </span>
+                </div>
+              </Link>
+            </motion.div>
           </div>
-        </section>
+        </div>
       </main>
       <Footer />
-    </>
+    </div>
   );
 };
 

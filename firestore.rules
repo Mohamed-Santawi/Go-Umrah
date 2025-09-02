@@ -2,17 +2,267 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read access to public collections for all users
+    // Helper functions
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == "taw3iaaa@gmail.com";
+    }
+
+    // Settings collection - public read, admin write
+    match /settings/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Public collections - allow read access for all users
     match /categories/{document} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.email == "taw3iaaa@gmail.com";
+      allow write: if isAdmin();
     }
-    
+
     match /products/{document} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.email == "taw3iaaa@gmail.com";
+      allow write: if isAdmin();
     }
-    
+
+    match /storeCategories/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Hotels collection - public read, admin write
+    match /hotels/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // AdminHotels collection - public read, admin write (for backward compatibility)
+    match /adminHotels/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Attractions collection - public read, admin write
+    match /attractions/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Tours collection - public read, admin write
+    match /tours/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Transportation options - public read, admin write
+    match /transportationOptions/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Discount codes - public read, admin write
+    match /discountCodes/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Visa form fields - public read, admin write
+    match /visaFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Admin field values collections - public read, admin write
+    match /visaAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /tripAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /hotelAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /storeAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /attractionAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /transportationAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /flightAdminValues/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Form field configuration collections - public read, admin write
+    match /tripFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /hotelFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /storeFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /attractionFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /transportationFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /flightFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Trip booking form config - public read, admin write
+    match /tripBookingFormConfig/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Visas collection - public read, admin write
+    match /visas/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Reservations collection - public read, admin write
+    match /reservations/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Tour bookings collection - public read, admin write
+    match /tourBookings/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Hotel bookings collection - public read, admin write
+    match /hotelBookings/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Transportation bookings collection - public read/write for creating bookings
+    match /transportationBookings/{document} {
+      allow read: if true;
+      allow create: if true; // Allow anyone to create transportation bookings
+      allow update, delete: if isAdmin(); // Only admin can update/delete
+    }
+
+    // Order collections - allow read/write for authenticated users
+    match /tripOrders/{orderId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    match /storeOrders/{orderId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    match /attractionOrders/{orderId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    match /visaApplications/{applicationId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    match /transportationOrders/{orderId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    // Users collection - allow users to read/write their own profiles
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if isAdmin(); // Admin can access all user profiles
+    }
+
+    match /bookings/{bookingId} {
+      // Allow reading bookings
+      allow read: if true;
+
+      // Allow creating bookings (for both authenticated and guest users)
+      allow create: if
+        // Authenticated users can create their own bookings
+        (request.auth != null && request.resource.data.userId == request.auth.uid) ||
+        // Guest users can create bookings with userId "guest"
+        (request.resource.data.userId == "guest");
+
+      // Allow users to delete their own completed/cancelled orders
+      allow delete: if request.auth != null &&
+        resource.data.userId == request.auth.uid &&
+        (resource.data.orderStatus == 'cancelled' ||
+         (resource.data.orderStatus == 'completed' && resource.data.paymentStatus == 'paid'));
+
+      // Allow updating own bookings with restrictions, admin can update anything
+      allow update: if
+        request.auth != null && (
+          // Admin can do anything
+          isAdmin() ||
+          // Users can update their own bookings with restrictions
+          (resource.data.userId == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['selectedBank', 'receiptImage', 'updatedAt', 'paymentStatus', 'orderStatus', 'exchangeRate']) &&
+           // Either not changing payment status or setting it to pending_review
+           (!request.resource.data.diff(resource.data).affectedKeys().hasAll(['paymentStatus']) ||
+            request.resource.data.paymentStatus == "pending_review") &&
+           // Either not changing order status or setting it to ready
+           (!request.resource.data.diff(resource.data).affectedKeys().hasAll(['orderStatus']) ||
+            request.resource.data.orderStatus == "ready")
+          )
+        );
+    }
+
+    // Umrah form submissions collection - allow users to create submissions, admin can read/write all
+    match /umrahFormSubmissions/{submissionId} {
+      allow read: if isAdmin(); // Only admin can read all submissions
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid; // Users can create their own submissions
+      allow update, delete: if isAdmin(); // Only admin can update/delete
+    }
+
+    // Advertisements collection - allow users to create advertisements, admin can read/write all
+    match /advertisements/{advertisementId} {
+      allow read: if true; // Anyone can read approved advertisements
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid; // Users can create their own advertisements
+      allow update, delete: if isAdmin(); // Only admin can update/delete
+    }
+
+    // Advertisement form fields collection - public read, admin write
+    match /advertisementFormFields/{fieldId} {
+      allow read: if true; // Anyone can read form fields
+      allow write: if isAdmin(); // Only admin can write
+    }
+
     // Admin-only access to other collections
     match /{document=**} {
       allow read, write: if request.auth != null && request.auth.token.email == "taw3iaaa@gmail.com";

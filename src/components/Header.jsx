@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FaShoppingCart } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
-import logo from "../assets/intro-logo.png";
+import { Helmet } from "react-helmet-async";
+import newLogo from "../assets/logoNew.jpg";
+
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
@@ -14,18 +15,66 @@ const Header = () => {
 
   const cartItemCount = cartItems.length;
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 0);
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   const isActive = (path) => {
     return location.pathname === path;
   };
+
+  const isHotelsActive = () =>
+    location.pathname === "/makkah-hotels" ||
+    location.pathname === "/madina-hotels" ||
+    location.pathname === "/hotels" ||
+    location.pathname === "/sub-hotels";
+
+  const isTransportActive = () =>
+    location.pathname === "/transportation/land" ||
+    location.pathname === "/transportation/haramain-train" ||
+    location.pathname === "/transportation" ||
+    location.pathname === "/haramain-train";
+
+  const isUmrahActive = () =>
+    location.pathname === "/umrah" ||
+    location.pathname === "/umrah/domestic" ||
+    location.pathname === "/umrah/flexible" ||
+    location.pathname === "/umrah/international" ||
+    location.pathname === "/umrah-domestic" ||
+    location.pathname === "/umrah-flexible" ||
+    location.pathname === "/umrah-international";
+
+  const isAlhajActive = () =>
+    location.pathname === "/alhaj" ||
+    location.pathname === "/hajj/domestic" ||
+    location.pathname === "/hajj/international" ||
+    location.pathname === "/hajj-domestic" ||
+    location.pathname === "/hajj-international";
+
+  const isFlightsActive = () =>
+    location.pathname === "/flights" || location.pathname === "/flight-booking";
+
+  const isVisasActive = () =>
+    location.pathname === "/visas" || location.pathname === "/visa-apply";
+
+  const isAttractionsActive = () =>
+    location.pathname === "/attractions" ||
+    location.pathname === "/all-attractions";
+
+  const isStoreActive = () =>
+    location.pathname === "/store" ||
+    location.pathname === "/store/category" ||
+    location.pathname.startsWith("/store/category/");
+
+  const isAdvertisesActive = () =>
+    location.pathname === "/advertises" ||
+    location.pathname === "/add-advertise";
+
+  const isHomeActive = () =>
+    location.pathname === "/" || location.pathname === "/home";
+
+  const isTripsActive = () =>
+    location.pathname === "/trips" ||
+    location.pathname === "/trips-complete" ||
+    location.pathname === "/trips-transit" ||
+    location.pathname === "/trips-flexible" ||
+    location.pathname.startsWith("/trips/");
 
   const handleLogout = async () => {
     try {
@@ -52,137 +101,97 @@ const Header = () => {
             <div className="flex-shrink-0">
               <Link to="/home">
                 <img
-                  src={logo}
+                  src={newLogo}
                   alt="Logo"
-                  className="h-8 w-8 md:h-16 md:w-16 cursor-pointer transform hover:scale-105 transition-transform duration-300"
+                  className="h-8 w-8 md:h-14 md:w-14 cursor-pointer transform hover:scale-105 transition-transform duration-300"
                 />
               </Link>
             </div>
           </div>
 
           {/* Navigation Links Section */}
-          <div className="hidden md:flex items-center space-x-4 space-x-reverse md:text-xl text-base md:font-medium">
-            <Link
-              to="/home"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/home") ? "text-green-800" : ""
-              }`}
-            >
-              الرئيسية
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-16 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/home")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-            <Link
-              to="/trips"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/trips") ? "text-green-800" : ""
-              }`}
-            >
-              رحلاتنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-14 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/trips")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-            <Link
-              to="/hotels"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/hotels") ? "text-green-800" : ""
-              }`}
-            >
-              فنادقنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-14 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/hotels")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-
-            <Link
-              to="/visas"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/visas") ? "text-green-800" : ""
-              }`}
-            >
-              تأشيراتنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-14 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/visas")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-            <Link
-              to="/transportation"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/transportation") ? "text-green-800" : ""
-              }`}
-            >
-              مواصلاتنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-16 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/transportation")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-            <Link
-              to="/attractions"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/attractions") ? "text-green-800" : ""
-              }`}
-            >
-              مزاراتنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-16 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/attractions")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-            <Link
-              to="/store"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/store") ? "text-green-800" : ""
-              }`}
-            >
-              متجرنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-16 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/store")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
-            <Link
-              to="/contact"
-              className={`text-gray-700 hover:text-green-800 px-3 py-2 relative group ${
-                isActive("/contact") ? "text-green-800" : ""
-              }`}
-            >
-              تواصل معنا
-              <span
-                className={`absolute bottom-[-1px] left-1/2 transform -translate-x-1/2 w-16 h-[3px] bg-[#0c8a4d] ${
-                  isActive("/contact")
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                } transition-transform duration-300 origin-center`}
-              ></span>
-            </Link>
+          <div className="hidden md:flex items-center space-x-2 space-x-reverse text-base font-medium">
+            {[
+              {
+                to: "/",
+                label: "الرئيسية",
+                width: "w-14",
+                isActive: isHomeActive,
+              },
+              {
+                to: "/umrah",
+                label: " العمرة",
+                width: "w-16",
+                isActive: isUmrahActive,
+              },
+              {
+                to: "/alhaj",
+                label: " الحج",
+                width: "w-14",
+                isActive: isAlhajActive,
+              },
+              {
+                to: "/flights",
+                label: " الطيران",
+                width: "w-14",
+                isActive: isFlightsActive,
+              },
+              {
+                to: "/makkah-hotels",
+                label: "الفنادق",
+                width: "w-14",
+                isActive: isHotelsActive,
+              },
+              {
+                to: "/visas",
+                label: "التأشيرات",
+                width: "w-14",
+                isActive: isVisasActive,
+              },
+              {
+                to: "/transportation",
+                label: "النقل",
+                width: "w-16",
+                isActive: isTransportActive,
+              },
+              {
+                to: "/attractions",
+                label: "السياحة",
+                width: "w-16",
+                isActive: isAttractionsActive,
+              },
+              {
+                to: "/store",
+                label: "المتجر",
+                width: "w-16",
+                isActive: isStoreActive,
+              },
+              {
+                to: "/advertises",
+                label: "الإعلانات",
+                width: "w-16",
+                isActive: isAdvertisesActive,
+              },
+            ].map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`text-[hsl(173,100%,25%)] hover:text-[hsl(173,100%,35%)] px-3 py-2 relative group font-arabic ${
+                  link.isActive() ? "text-[hsl(173,100%,25%)]" : ""
+                }`}
+              >
+                {link.label}
+                <span
+                  className={`absolute bottom-[0px] left-1/2 transform -translate-x-1/2 ${
+                    link.width
+                  } h-[3px] bg-[hsl(45,85%,60%)] ${
+                    link.isActive()
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100"
+                  } transition-transform duration-300 origin-center`}
+                ></span>
+              </Link>
+            ))}
           </div>
 
           {/* Auth Buttons Section */}
@@ -190,8 +199,14 @@ const Header = () => {
             {currentUser ? (
               <div className="flex items-center gap-4">
                 <Link
+                  to="/add-advertise"
+                  className="px-3 py-2 bg-[hsl(45,85%,60%)] text-[hsl(173,100%,25%)] rounded-md hover:bg-[hsl(45,85%,70%)] transition-all duration-300 transform hover:scale-105 text-sm font-medium"
+                >
+                  اضف اعلانك
+                </Link>
+                <Link
                   to="/cart"
-                  className="relative text-gray-700 hover:text-green-800 transition-colors duration-300"
+                  className="relative text-[hsl(173,100%,25%)] hover:text-[hsl(173,100%,30%)] transition-colors duration-300"
                 >
                   <FaShoppingCart className="h-6 w-6" />
                   {cartItemCount > 0 && (
@@ -201,13 +216,28 @@ const Header = () => {
                   )}
                 </Link>
                 <div className="relative group">
-                  <button className="cursor-pointer w-10 h-10 rounded-full bg-[#0c8a4d] text-white flex items-center justify-center hover:bg-green-700 transition-colors duration-300">
+                  <Link
+                    to="/edit-profile"
+                    className="cursor-pointer w-10 h-10 rounded-full bg-[hsl(173,100%,25%)] text-white flex items-center justify-center hover:bg-[hsl(173,100%,35%)] transition-colors duration-300"
+                  >
                     {getUserInitial()}
-                  </button>
-                  <div className="absolute right-0 w-48 bg-white rounded-md shadow-lg py-1 hidden group-hover:block">
+                  </Link>
+                  <div className="absolute -right-6 w-48 bg-white rounded-md shadow-lg py-1 hidden group-hover:block">
+                    <Link
+                      to="/edit-profile"
+                      className="cursor-pointer block w-full text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 pr-6 pl-4"
+                    >
+                      تعديل الملف الشخصي
+                    </Link>
+                    <Link
+                      to="/user-orders"
+                      className="cursor-pointer block w-full text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 pr-6 pl-4"
+                    >
+                      طلباتي
+                    </Link>
                     <button
                       onClick={handleLogout}
-                      className="cursor-pointer block w-full text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                      className="cursor-pointer block w-full text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 pr-6 pl-4"
                     >
                       تسجيل الخروج
                     </button>
@@ -219,20 +249,20 @@ const Header = () => {
                 <div className="flex items-center justify-center gap-3">
                   <Link
                     to="/login"
-                    className="px-2 py-2 border border-green-600 text-green-600 rounded-md hover:bg-green-700 hover:text-white transition-all duration-300 transform hover:scale-105 text-sm"
+                    className="px-2 py-2 border border-[hsl(173,100%,25%)] text-[hsl(173,100%,25%)] rounded-md hover:bg-[hsl(173,100%,25%)] hover:text-white transition-all duration-300 transform hover:scale-105 text-sm"
                   >
                     تسجيل الدخول
                   </Link>
                   <Link
                     to="/register"
-                    className="text-sm px-2 py-2 bg-green-600 text-white rounded-md border border-transparent hover:bg-white hover:text-green-700 hover:border-green-700 transition-all duration-300 transform hover:scale-105"
+                    className="text-sm px-2 py-2 bg-[hsl(173,100%,25%)] text-white rounded-md border border-transparent hover:bg-white hover:text-[hsl(173,100%,25%)] hover:border-[hsl(173,100%,25%)] transition-all duration-300 transform hover:scale-105"
                   >
                     إنشاء حساب
                   </Link>
                 </div>
                 <Link
                   to="/cart"
-                  className="relative text-gray-700 hover:text-green-800 transition-colors duration-300"
+                  className="relative text-[hsl(173,100%,25%)] hover:text-[hsl(173,100%,35%)] transition-colors duration-300"
                 >
                   <FaShoppingCart className="h-6 w-6" />
                   {cartItemCount > 0 && (
@@ -249,7 +279,7 @@ const Header = () => {
           <div className="md:hidden flex items-center">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#0c8a4d]"
+              className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[hsl(173,100%,25%)]"
             >
               <span className="sr-only">Open main menu</span>
               {!isMenuOpen ? (
@@ -298,8 +328,8 @@ const Header = () => {
               to="/trips"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/trips")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               رحلاتنا
@@ -308,8 +338,8 @@ const Header = () => {
               to="/hotels"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/hotels")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               فنادقنا
@@ -319,8 +349,8 @@ const Header = () => {
               to="/visas"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/visas")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               تأشيراتنا
@@ -329,8 +359,8 @@ const Header = () => {
               to="/transportation"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/transportation")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               مواصلاتنا
@@ -339,8 +369,8 @@ const Header = () => {
               to="/attractions"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/attractions")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               مزاراتنا
@@ -349,18 +379,28 @@ const Header = () => {
               to="/store"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/store")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               متجرنا
             </Link>
             <Link
+              to="/advertises"
+              className={`block px-3 py-2 rounded-md text-base font-medium ${
+                isActive("/advertises")
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
+              }`}
+            >
+              الإعلانات
+            </Link>
+            <Link
               to="/contact"
               className={`block px-3 py-2 rounded-md text-base font-medium ${
                 isActive("/contact")
-                  ? "text-[#0c8a4d] bg-gray-50"
-                  : "text-gray-700 hover:text-[#0c8a4d] hover:bg-gray-50"
+                  ? "text-[hsl(173,100%,25%)] bg-gray-50"
+                  : "text-gray-700 hover:text-[hsl(173,100%,25%)] hover:bg-gray-50"
               }`}
             >
               تواصل معنا
@@ -373,9 +413,27 @@ const Header = () => {
                 <div className="px-4 py-2 text-base font-medium text-gray-800">
                   {currentUser.displayName || currentUser.email}
                 </div>
+                <Link
+                  to="/add-advertise"
+                  className="block w-full text-right px-4 py-2 text-base font-medium text-[hsl(45,85%,60%)] hover:text-[hsl(45,85%,70%)] hover:bg-gray-100 pr-6"
+                >
+                  اضف اعلانك
+                </Link>
+                <Link
+                  to="/edit-profile"
+                  className="block w-full text-right px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 pr-6"
+                >
+                  تعديل الملف الشخصي
+                </Link>
+                <Link
+                  to="/user-orders"
+                  className="block w-full text-right px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 pr-6"
+                >
+                  طلباتي
+                </Link>
                 <button
                   onClick={handleLogout}
-                  className="block w-full text-right px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100"
+                  className="block w-full text-right px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 pr-6"
                 >
                   تسجيل الخروج
                 </button>

@@ -86,7 +86,7 @@ const SubHotels = () => {
                       ))}
                     </div>
                     <div className="absolute bottom-4 right-4 bg-white/90 px-3 py-1 rounded-full text-sm flex items-center">
-                      <FaMapMarkerAlt className="text-[#0c8a4d] mr-1" />
+                      <FaMapMarkerAlt className="text-[hsl(173,100%,25%)] mr-1" />
                       {hotel.location}
                     </div>
                   </div>
@@ -107,12 +107,12 @@ const SubHotels = () => {
                     <p className="text-gray-600 mb-4">{hotel.description}</p>
                     <div className="flex justify-between items-center">
                       <div>
-                        <span className="text-2xl font-bold text-[#0c8a4d]">
+                        <span className="text-2xl font-bold text-[hsl(173,100%,25%)]">
                           {hotel.price} ريال
                         </span>
                         <span className="text-gray-500">/ الليلة</span>
                       </div>
-                      <button className="bg-[#0c8a4d] text-white px-6 py-2 rounded-full hover:bg-green-700 transition-colors">
+                      <button className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded-full hover:bg-[hsl(173,100%,20%)] transition-colors">
                         عرض التفاصيل
                       </button>
                     </div>
@@ -227,8 +227,6 @@ const SubHotels = () => {
                 نوفر لكم أفضل الخدمات والمرافق في فنادقنا
               </p>
             </div>
-
-     
           </div>
         </section>
 

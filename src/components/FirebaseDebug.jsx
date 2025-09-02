@@ -1,100 +1,85 @@
-// This is a temporary debug component to test Firebase connectivity
-// You can add this to a test page to debug Firebase issues
-
-import React, { useEffect, useState } from "react";
-import { auth, db } from "../firebase/config";
-import { collection, getDocs, addDoc } from "firebase/firestore";
+import React, { useState, useEffect } from 'react';
+import { auth } from '../firebase/config';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 
 const FirebaseDebug = () => {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [authState, setAuthState] = useState('checking');
+  const [user, setUser] = useState(null);
+  const [error, setError] = useState(null);
 
-  const addResult = (message, type = "info") => {
-    setResults(prev => [...prev, { message, type, timestamp: new Date().toLocaleTimeString() }]);
-  };
-
-  const testFirebase = async () => {
-    setLoading(true);
-    setResults([]);
-    
-    try {
-      // Test 1: Check authentication
-      addResult(`Auth status: ${auth.currentUser ? 'Authenticated' : 'Not authenticated'}`);
-      if (auth.currentUser) {
-        addResult(`User email: ${auth.currentUser.email}`);
-        addResult(`User UID: ${auth.currentUser.uid}`);
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        console.log('Auth state changed:', user);
+        setUser(user);
+        setAuthState('authenticated');
+        setError(null);
+      },
+      (error) => {
+        console.error('Auth state error:', error);
+        setError(error);
+        setAuthState('error');
       }
+    );
 
-      // Test 2: Try to read categories
-      addResult("Attempting to read categories collection...");
-      const categoriesRef = collection(db, "categories");
-      const snapshot = await getDocs(categoriesRef);
-      addResult(`Read successful! Found ${snapshot.size} documents`, "success");
-      
-      snapshot.forEach((doc) => {
-        addResult(`Document ID: ${doc.id}, Data: ${JSON.stringify(doc.data())}`, "info");
-      });
+    return () => unsubscribe();
+  }, []);
 
-      // Test 3: Try to create a test document
-      addResult("Attempting to create a test document...");
-      const testDoc = {
-        name: "Test Category",
-        slug: "test",
-        description: "This is a test category",
-        createdAt: new Date(),
-        test: true
-      };
-      
-      const docRef = await addDoc(categoriesRef, testDoc);
-      addResult(`Test document created successfully with ID: ${docRef.id}`, "success");
-
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setAuthState('signed-out');
     } catch (error) {
-      addResult(`Error: ${error.message}`, "error");
-      addResult(`Error code: ${error.code}`, "error");
-      console.error("Full error:", error);
+      console.error('Sign out error:', error);
+      setError(error);
     }
-    
-    setLoading(false);
   };
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <h2 className="text-2xl font-bold mb-4">Firebase Debug Test</h2>
-      
-      <button
-        onClick={testFirebase}
-        disabled={loading}
-        className="bg-blue-500 text-white px-4 py-2 rounded mb-4 hover:bg-blue-600 disabled:opacity-50"
-      >
-        {loading ? "Testing..." : "Test Firebase Connection"}
-      </button>
+    <div className="p-4 bg-gray-100 rounded-lg m-4">
+      <h3 className="text-lg font-semibold mb-2">Firebase Debug Info</h3>
 
-      <div className="space-y-2">
-        {results.map((result, index) => (
-          <div
-            key={index}
-            className={`p-2 rounded border-l-4 ${
-              result.type === "success"
-                ? "bg-green-50 border-green-500 text-green-700"
-                : result.type === "error"
-                ? "bg-red-50 border-red-500 text-red-700"
-                : "bg-blue-50 border-blue-500 text-blue-700"
-            }`}
-          >
-            <span className="text-xs text-gray-500">[{result.timestamp}]</span>{" "}
-            {result.message}
+      <div className="space-y-2 text-sm">
+        <div>
+          <strong>Auth State:</strong> {authState}
+        </div>
+
+        <div>
+          <strong>Current User:</strong> {user ? 'Yes' : 'No'}
+        </div>
+
+        {user && (
+          <div className="pl-4">
+            <div>UID: {user.uid}</div>
+            <div>Email: {user.email}</div>
+            <div>Display Name: {user.displayName || 'None'}</div>
+            <div>Phone: {user.phoneNumber || 'None'}</div>
           </div>
-        ))}
-      </div>
+        )}
 
-      <div className="mt-6 p-4 bg-gray-100 rounded">
-        <h3 className="font-bold mb-2">Instructions:</h3>
-        <ol className="list-decimal list-inside space-y-1 text-sm">
-          <li>Make sure you're logged in as admin</li>
-          <li>Click "Test Firebase Connection" button</li>
-          <li>Check the results for any permission errors</li>
-          <li>If you see a test document created, delete it from Firebase console</li>
-        </ol>
+        {error && (
+          <div className="text-red-600">
+            <strong>Error:</strong> {error.message}
+          </div>
+        )}
+
+        <div>
+          <strong>Firebase Config:</strong>
+          <div className="pl-4 text-xs">
+            <div>Project ID: game-recharge-store</div>
+            <div>Auth Domain: game-recharge-store.firebaseapp.com</div>
+          </div>
+        </div>
+
+        {user && (
+          <button
+            onClick={handleSignOut}
+            className="px-3 py-1 bg-red-500 text-white rounded text-sm"
+          >
+            Sign Out
+          </button>
+        )}
       </div>
     </div>
   );

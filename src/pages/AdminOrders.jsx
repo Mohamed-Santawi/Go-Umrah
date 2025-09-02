@@ -63,7 +63,7 @@ const AdminOrders = () => {
   return (
     <AdminLayout>
       <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
-        <h1 className="text-2xl font-bold text-[#0c8a4d]">الطلبات</h1>
+        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">الطلبات</h1>
         <input
           type="text"
           placeholder="بحث..."
@@ -149,7 +149,7 @@ const AdminOrders = () => {
                       {order.status}
                     </span>
                   </div>
-                  <p className="mt-2 text-lg font-bold text-[#0c8a4d]">
+                  <p className="mt-2 text-lg font-bold text-[hsl(173,100%,25%)]">
                     {order.total} ريال
                   </p>
                 </div>
@@ -180,7 +180,7 @@ const AdminOrders = () => {
             >
               &times;
             </button>
-            <h2 className="text-xl font-bold mb-4 text-[#0c8a4d]">
+            <h2 className="text-xl font-bold mb-4 text-[hsl(173,100%,25%)]">
               تفاصيل الطلب
             </h2>
             <div className="mb-2">

@@ -1,427 +1,511 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import HotelCard from "../components/HotelCard";
-import { FaWifi, FaParking, FaSwimmingPool, FaUtensils } from "react-icons/fa";
-import { Link } from "react-router-dom";
 import {
-  FaStar,
+  FaWifi,
+  FaUtensils,
+  FaParking,
+  FaSwimmingPool,
   FaMapMarkerAlt,
-  FaSpa,
-  FaDumbbell,
-  FaConciergeBell,
-  FaBusAlt,
   FaSearch,
   FaCalendarAlt,
   FaUsers,
   FaExclamationTriangle,
+  FaUserFriends,
+  FaBed,
+  FaChild,
+  FaUser,
 } from "react-icons/fa";
-import { searchHotels, generateMockHotels } from "../services/hotelApi";
-import makkah1 from "../assets/hotels/makkah1.jpg";
-import makkah2 from "../assets/hotels/makkah2.jpg";
-import makkah3 from "../assets/hotels/makkah3.jpg";
-import makkah4 from "../assets/hotels/makkah4.jpg";
-import makkah5 from "../assets/hotels/makkah5.webp";
-import makkah6 from "../assets/hotels/makkah6.jpg";
+import { db } from "../firebase/config";
+import { collection, getDocs } from "firebase/firestore";
+import { useNavigate, Link, useLocation } from "react-router-dom";
+
+const amenities = [
+  { icon: <FaWifi />, title: "واي فاي مجاني" },
+  { icon: <FaUtensils />, title: "مطاعم متنوعة" },
+  { icon: <FaParking />, title: "موقف سيارات" },
+  { icon: <FaSwimmingPool />, title: "مسبح" },
+  { icon: <FaMapMarkerAlt />, title: "موقع مميز" },
+  { icon: <FaCalendarAlt />, title: "مرونة التواريخ" },
+  { icon: <FaUsers />, title: "مناسب للعائلات" },
+  { icon: <FaSearch />, title: "سهولة البحث" },
+];
 
 const MakkahHotels = () => {
-  const [searchFilters, setSearchFilters] = useState({
-    location: "makkah",
-    checkIn: "",
-    checkOut: "",
-    guests: 2,
-  });
-  const [hotels, setHotels] = useState([]);
+  // Set initial state from localStorage if available
+  const getInitialFilters = () => {
+    const saved = localStorage.getItem("hotelSearchFilters");
+    return saved
+      ? JSON.parse(saved)
+      : { location: "makkah", checkIn: "", checkOut: "", guests: 2 };
+  };
+  const getInitialTravellers = () => {
+    const saved = localStorage.getItem("hotelTravellers");
+    return saved ? JSON.parse(saved) : { rooms: 1, adults: 2, children: 0 };
+  };
+  const [searchFilters, setSearchFilters] = useState(getInitialFilters);
+  const [travellers, setTravellers] = useState(getInitialTravellers);
+  const [adminHotels, setAdminHotels] = useState([]);
+  const [adminHotelsLoading, setAdminHotelsLoading] = useState(false);
+
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [apiSource, setApiSource] = useState("");
-  const [hasSearched, setHasSearched] = useState(false);
+  const navigate = useNavigate();
+  const [discountCode, setDiscountCode] = useState("");
+  const [discountInfo, setDiscountInfo] = useState(null);
+  const [discountError, setDiscountError] = useState("");
+  const [travellersOpen, setTravellersOpen] = useState(false);
+  const travellersRef = useRef();
+  const location = useLocation();
 
-  // Default hotels data (fallback)
-  const defaultHotelImages = [makkah1, makkah2, makkah3, makkah4, makkah5, makkah6];
-  
-  const getDefaultHotels = () => [
-    {
-      id: 1,
-      name: "فندق مكة هيلتون",
-      location: searchFilters.location === "makkah" ? "مكة المكرمة - حي العزيزية" : "المدينة المنورة - حي العوالي",
-      rating: 4.8,
-      price: "1,200 ريال",
-      image: makkah1,
-      amenities: [
-        { name: "واي فاي", icon: <FaWifi /> },
-        { name: "موقف سيارات", icon: <FaParking /> },
-        { name: "مسبح", icon: <FaSwimmingPool /> },
-        { name: "مطعم", icon: <FaUtensils /> },
-      ],
-    },
-    {
-      id: 2,
-      name: "فندق روتانا",
-      location: searchFilters.location === "makkah" ? "مكة المكرمة - حي العزيزية" : "المدينة المنورة - حي العوالي",
-      rating: 4.7,
-      price: "1,500 ريال",
-      image: makkah2,
-      amenities: [
-        { name: "واي فاي", icon: <FaWifi /> },
-        { name: "موقف سيارات", icon: <FaParking /> },
-        { name: "مسبح", icon: <FaSwimmingPool /> },
-        { name: "مطعم", icon: <FaUtensils /> },
-      ],
-    },
-    {
-      id: 3,
-      name: "فندق شيراتون",
-      location: searchFilters.location === "makkah" ? "مكة المكرمة - حي العزيزية" : "المدينة المنورة - حي العوالي",
-      rating: 4.6,
-      price: "1,800 ريال",
-      image: makkah3,
-      amenities: [
-        { name: "واي فاي", icon: <FaWifi /> },
-        { name: "موقف سيارات", icon: <FaParking /> },
-        { name: "مسبح", icon: <FaSwimmingPool /> },
-        { name: "مطعم", icon: <FaUtensils /> },
-      ],
-    },
-    {
-      id: 4,
-      name: "فندق ماريوت",
-      location: searchFilters.location === "makkah" ? "مكة المكرمة - حي العزيزية" : "المدينة المنورة - حي العوالي",
-      rating: 4.9,
-      price: "2,000 ريال",
-      image: makkah4,
-      amenities: [
-        { name: "واي فاي", icon: <FaWifi /> },
-        { name: "موقف سيارات", icon: <FaParking /> },
-        { name: "مسبح", icon: <FaSwimmingPool /> },
-        { name: "مطعم", icon: <FaUtensils /> },
-      ],
-    },
-    {
-      id: 5,
-      name: "فندق ميلينيوم",
-      location: searchFilters.location === "makkah" ? "مكة المكرمة - حي العزيزية" : "المدينة المنورة - حي العوالي",
-      rating: 4.8,
-      price: "2,500 ريال",
-      image: makkah5,
-      amenities: [
-        { name: "واي فاي", icon: <FaWifi /> },
-        { name: "موقف سيارات", icon: <FaParking /> },
-        { name: "مسبح", icon: <FaSwimmingPool /> },
-        { name: "مطعم", icon: <FaUtensils /> },
-      ],
-    },
-    {
-      id: 6,
-      name: "فندق أبراج الكسوة",
-      location: searchFilters.location === "makkah" ? "مكة المكرمة - حي العزيزية" : "المدينة المنورة - حي العوالي",
-      rating: 4.9,
-      price: "3,000 ريال",
-      image: makkah6,
-      amenities: [
-        { name: "واي فاي", icon: <FaWifi /> },
-        { name: "موقف سيارات", icon: <FaParking /> },
-        { name: "مسبح", icon: <FaSwimmingPool /> },
-        { name: "مطعم", icon: <FaUtensils /> },
-      ],
-    },
-  ];
-
-  const amenities = [
-    { icon: <FaWifi />, title: "واي فاي مجاني" },
-    { icon: <FaUtensils />, title: "مطاعم متنوعة" },
-    { icon: <FaConciergeBell />, title: "خدمة الغرف" },
-    { icon: <FaParking />, title: "موقف سيارات" },
-    { icon: <FaDumbbell />, title: "صالة رياضية" },
-    { icon: <FaSwimmingPool />, title: "مسبح" },
-    { icon: <FaSpa />, title: "سبا" },
-    { icon: <FaBusAlt />, title: "خدمة النقل" },
-  ];
-
-  // Format date for API (YYYY-MM-DD)
-  const formatDate = (date) => {
-    if (!date) return "";
-    const d = new Date(date);
-    return d.toISOString().split('T')[0];
-  };
-
-  // Search hotels using real API or mock data
-  const searchHotelsAPI = async () => {
-    if (!searchFilters.checkIn || !searchFilters.checkOut) {
-      setError("يرجى اختيار تاريخ الوصول والمغادرة");
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    setApiSource("");
-    setHasSearched(true);
-
-    try {
-      console.log("بدء البحث عن الفنادق...", searchFilters);
-      
-      // Try to use real API first
-      const result = await searchHotels(searchFilters);
-      
-      if (result && result.hotels && result.hotels.length > 0) {
-        // Add default amenities and fallback images
-        const processedHotels = result.hotels.map((hotel, index) => ({
-          ...hotel,
-          image: hotel.image || defaultHotelImages[index % defaultHotelImages.length],
-          amenities: hotel.amenities?.length > 0 ? hotel.amenities.map(amenity => ({
-            name: amenity,
-            icon: getAmenityIcon(amenity)
-          })) : [
-            { name: "واي فاي", icon: <FaWifi /> },
-            { name: "موقف سيارات", icon: <FaParking /> },
-            { name: "مسبح", icon: <FaSwimmingPool /> },
-            { name: "مطعم", icon: <FaUtensils /> },
-          ]
-        }));
-        
-        setHotels(processedHotels);
-        setApiSource(result.source);
-        setError("");
-      } else {
-        throw new Error("لا توجد نتائج");
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClick(e) {
+      if (travellersRef.current && !travellersRef.current.contains(e.target)) {
+        setTravellersOpen(false);
       }
-      
-    } catch (error) {
-      console.error('خطأ في API:', error);
-      
-      // Fallback to mock data
-      console.log("استخدام البيانات التجريبية...");
-      const mockHotels = generateMockHotels(searchFilters);
-      const processedMockHotels = mockHotels.map((hotel, index) => ({
-        ...hotel,
-        image: defaultHotelImages[index % defaultHotelImages.length],
-        amenities: [
-          { name: "واي فاي", icon: <FaWifi /> },
-          { name: "موقف سيارات", icon: <FaParking /> },
-          { name: "مسبح", icon: <FaSwimmingPool /> },
-          { name: "مطعم", icon: <FaUtensils /> },
-        ]
-      }));
-      
-      setHotels(processedMockHotels);
-      setApiSource("تجريبي");
-      setError("تم استخدام بيانات تجريبية. لاستخدام البيانات الفعلية، يرجى إعداد مفاتيح API.");
-    } finally {
-      setLoading(false);
     }
+    if (travellersOpen) document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [travellersOpen]);
+
+  useEffect(() => {
+    if (
+      location.pathname === "/makkah-hotels" &&
+      searchFilters.location !== "makkah"
+    ) {
+      setSearchFilters((prev) => ({ ...prev, location: "makkah" }));
+    }
+    if (
+      location.pathname === "/madina-hotels" &&
+      searchFilters.location !== "madinah"
+    ) {
+      setSearchFilters((prev) => ({ ...prev, location: "madinah" }));
+    }
+  }, [location.pathname]);
+
+  const updateTravellers = (key, delta) => {
+    setTravellers((t) => {
+      let val = t[key] + delta;
+      if (key === "rooms") val = Math.max(1, val);
+      if (key === "adults") val = Math.max(1, val);
+      if (key === "children") val = Math.max(0, val);
+      return { ...t, [key]: val };
+    });
   };
 
-  // Get icon for amenity
-  const getAmenityIcon = (amenityName) => {
-    const iconMap = {
-      'wifi': <FaWifi />,
-      'parking': <FaParking />,
-      'pool': <FaSwimmingPool />,
-      'restaurant': <FaUtensils />,
-      'gym': <FaDumbbell />,
-      'spa': <FaSpa />,
-      'service': <FaConciergeBell />,
-      'transport': <FaBusAlt />,
+  useEffect(() => {
+    const fetchAdminHotels = async () => {
+      setAdminHotelsLoading(true);
+      try {
+        // Fetch from both collections to ensure we get all hotels
+        const [hotelsSnapshot, adminHotelsSnapshot] = await Promise.all([
+          getDocs(collection(db, "hotels")),
+          getDocs(collection(db, "adminHotels")),
+        ]);
+
+        const hotelsData = [
+          ...hotelsSnapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          })),
+          ...adminHotelsSnapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          })),
+        ];
+
+        setAdminHotels(hotelsData);
+      } catch (error) {
+        console.error("Error fetching admin hotels:", error);
+      } finally {
+        setAdminHotelsLoading(false);
+      }
     };
-    
-    const lowerName = amenityName.toLowerCase();
-    if (lowerName.includes('wifi') || lowerName.includes('internet')) return iconMap.wifi;
-    if (lowerName.includes('parking') || lowerName.includes('موقف')) return iconMap.parking;
-    if (lowerName.includes('pool') || lowerName.includes('مسبح')) return iconMap.pool;
-    if (lowerName.includes('restaurant') || lowerName.includes('مطعم')) return iconMap.restaurant;
-    if (lowerName.includes('gym') || lowerName.includes('رياضة')) return iconMap.gym;
-    if (lowerName.includes('spa') || lowerName.includes('سبا')) return iconMap.spa;
-    if (lowerName.includes('service') || lowerName.includes('خدمة')) return iconMap.service;
-    if (lowerName.includes('transport') || lowerName.includes('نقل')) return iconMap.transport;
-    
-    return <FaWifi />; // Default icon
-  };
+    fetchAdminHotels();
+  }, []);
 
   // Calculate number of nights
   const calculateNights = () => {
-    if (!searchFilters.checkIn || !searchFilters.checkOut) return 0;
+    if (!searchFilters.checkIn || !searchFilters.checkOut) return 1;
     const checkIn = new Date(searchFilters.checkIn);
     const checkOut = new Date(searchFilters.checkOut);
     const diffTime = Math.abs(checkOut - checkIn);
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
   };
+  const nights = calculateNights();
 
-  // Initialize with default hotels
-  useEffect(() => {
-    // Don't load default hotels anymore, wait for user search
-    if (!hasSearched) {
-      setHotels([]);
-    }
-  }, [searchFilters.location, hasSearched]);
+  // Filter admin hotels by location
+  const filteredHotels = adminHotels.filter(
+    (hotel) => hotel.location === searchFilters.location
+  );
 
-  const handleFilterChange = (key, value) => {
-    setSearchFilters(prev => ({
-      ...prev,
-      [key]: value
-    }));
-  };
-
-  // Get minimum date (today)
-  const today = new Date().toISOString().split('T')[0];
-  
-  // Get minimum checkout date (day after checkin)
+  const today = new Date().toISOString().split("T")[0];
   const getMinCheckOut = () => {
     if (!searchFilters.checkIn) return today;
     const checkInDate = new Date(searchFilters.checkIn);
     checkInDate.setDate(checkInDate.getDate() + 1);
-    return checkInDate.toISOString().split('T')[0];
+    return checkInDate.toISOString().split("T")[0];
   };
+
+  const handleFilterChange = (key, value) => {
+    if (key === "location" && value === "madinah") {
+      navigate("/madina-hotels");
+      return;
+    }
+    setSearchFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setLoading(true);
+    // Simulate async filtering/fetching
+    setTimeout(() => {
+      // Your filtering logic here (if any)
+      setLoading(false);
+    }, 800); // Adjust duration as needed
+  };
+
+  // Check discount code
+  const checkDiscountCode = async () => {
+    setDiscountError("");
+    setDiscountInfo(null);
+    if (!discountCode) return;
+    try {
+      const snapshot = await getDocs(collection(db, "discountCodes"));
+      const found = snapshot.docs.find((doc) => doc.id === discountCode.trim());
+      if (found) {
+        const data = found.data();
+        if (data.category === "الفنادق") {
+          setDiscountInfo(data);
+        } else {
+          setDiscountError("كود الخصم غير صالح لهذا القسم");
+          setDiscountInfo(null);
+        }
+      } else {
+        setDiscountError("كود الخصم غير صالح");
+        setDiscountInfo(null);
+      }
+    } catch {
+      setDiscountError("حدث خطأ أثناء التحقق من الكود");
+    }
+  };
+
+  // Persist searchFilters to localStorage
+  useEffect(() => {
+    localStorage.setItem("hotelSearchFilters", JSON.stringify(searchFilters));
+  }, [searchFilters]);
+  // Persist travellers to localStorage
+  useEffect(() => {
+    localStorage.setItem("hotelTravellers", JSON.stringify(travellers));
+  }, [travellers]);
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
       <div className="px-4 py-12 mx-auto mt-12 max-w-7xl sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between mb-12">
-          <h1 className="text-4xl font-bold text-gray-900">
-            {searchFilters.location === "makkah" ? "فنادق مكة المكرمة" : "فنادق المدينة المنورة"}
-          </h1>
+        <h1 className="text-4xl font-bold text-[hsl(173,100%,25%)] mb-12 text-center relative">
+          فنادق مكة المكرمة
+          <span className="absolute bottom-[-10px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
+        </h1>
+        {/* Navigation Links */}
+        <div className="flex justify-center gap-4 mb-6">
+          <Link
+            to="/makkah-hotels"
+            onClick={() => handleFilterChange("location", "makkah")}
+            className="px-4 py-2 rounded-lg font-bold text-white bg-[hsl(173,100%,25%)] shadow hover:bg-[hsl(173,100%,20%)] transition-colors"
+          >
+            مكة المكرمة
+          </Link>
+          <Link
+            to="/madina-hotels"
+            onClick={() => handleFilterChange("location", "madinah")}
+            className="px-4 py-2 rounded-lg font-bold text-[hsl(173,100%,25%)] bg-white border border-[hsl(173,100%,25%)] shadow hover:bg-gray-100 transition-colors"
+          >
+            المدينة المنورة
+          </Link>
         </div>
-
-        {/* Advanced Search Section */}
-        <div className="p-8 mb-8 bg-white rounded-lg shadow-lg">
-          <h2 className="mb-6 text-2xl font-bold text-center text-gray-800">
+        <div className="mb-4">
+          <h2 className="text-2xl  font-bold text-center text-[hsl(173,100%,25%)] mb-6">
             ابحث عن فندقك المثالي
           </h2>
-          
-          {error && (
-            <div className="p-4 mb-4 text-red-700 bg-red-100 border border-red-400 rounded-lg">
-              {error}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 mb-6 md:grid-cols-2 lg:grid-cols-5">
-            {/* Location Selection */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <FaMapMarkerAlt className="ml-2 text-[#0c8a4d]" />
-                الوجهة
-              </label>
-              <select
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
-                value={searchFilters.location}
-                onChange={(e) => handleFilterChange("location", e.target.value)}
-              >
-                <option value="makkah">مكة المكرمة</option>
-                <option value="madinah">المدينة المنورة</option>
-              </select>
-            </div>
-
-            {/* Check-in Date */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <FaCalendarAlt className="ml-2 text-[#0c8a4d]" />
-                تاريخ الوصول
-              </label>
-              <input
-                type="date"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
-                value={searchFilters.checkIn}
-                min={today}
-                onChange={(e) => handleFilterChange("checkIn", e.target.value)}
-              />
-            </div>
-
-            {/* Check-out Date */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <FaCalendarAlt className="ml-2 text-[#0c8a4d]" />
-                تاريخ المغادرة
-              </label>
-              <input
-                type="date"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
-                value={searchFilters.checkOut}
-                min={getMinCheckOut()}
-                onChange={(e) => handleFilterChange("checkOut", e.target.value)}
-              />
-            </div>
-
-            {/* Number of Guests */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <FaUsers className="ml-2 text-[#0c8a4d]" />
-                عدد الأفراد
-              </label>
-              <select
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
-                value={searchFilters.guests}
-                onChange={(e) => handleFilterChange("guests", parseInt(e.target.value))}
-              >
-                {[1, 2, 3, 4, 5, 6, 7, 8].map(num => (
-                  <option key={num} value={num}>
-                    {num} {num === 1 ? "فرد" : "أفراد"}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Search Button */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-transparent">
-                البحث
-              </label>
-              <button
-                onClick={searchHotelsAPI}
-                disabled={loading}
-                className="w-full bg-[#0c8a4d] text-white px-6 py-3 rounded-lg hover:bg-[#0a6e3d] transition-colors duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-b-2 border-white rounded-full animate-spin"></div>
-                ) : (
-                  <>
-                    <FaSearch className="ml-2" />
-                    بحث
-                  </>
-                )}
-              </button>
-            </div>
+        </div>
+        <form
+          onSubmit={handleSearch}
+          className="p-8 mb-8 bg-white rounded-2xl shadow-xl border border-gray-100 grid grid-cols-1 lg:grid-cols-5 gap-3 items-end h-full"
+        >
+          {/* Destination */}
+          <div className="lg:col-span-1 w-full min-w-[120px] max-w-[190px]">
+            <label className="flex items-center text-sm font-medium text-gray-700 mb-2">
+              الوجهة
+            </label>
+            <select
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 text-sm"
+              value={searchFilters.location}
+              onChange={(e) => handleFilterChange("location", e.target.value)}
+            >
+              <option value="makkah">مكة المكرمة</option>
+              <option value="madinah">المدينة المنورة</option>
+            </select>
           </div>
-
-          {/* Quick Tips */}
-          <div className="p-4 rounded-lg bg-gray-50">
-            <p className="text-sm text-center text-gray-600">
-              💡 نصيحة: احجز مبكراً للحصول على أفضل الأسعار والخيارات المتاحة
-            </p>
-            {apiSource && (
-              <p className="mt-2 text-xs text-center text-gray-500">
-                مصدر البيانات: {apiSource}
-              </p>
+          {/* Check-in */}
+          <div className="lg:col-span-1 w-full min-w-[120px] max-w-[190px]">
+            <label className="flex items-center text-sm font-medium text-gray-700 mb-2">
+              تاريخ الوصول
+            </label>
+            <input
+              type="date"
+              className="w-full px-3 py-3 border border-gray-300 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 text-sm"
+              value={searchFilters.checkIn}
+              min={today}
+              onChange={(e) => handleFilterChange("checkIn", e.target.value)}
+            />
+          </div>
+          {/* Check-out */}
+          <div className="lg:col-span-1 w-full min-w-[120px] max-w-[190px]">
+            <label className="flex items-center text-sm font-medium text-gray-700 mb-2">
+              تاريخ المغادرة
+            </label>
+            <input
+              type="date"
+              className="w-full px-3 py-3 border border-gray-300 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 text-sm"
+              value={searchFilters.checkOut}
+              min={getMinCheckOut()}
+              onChange={(e) => handleFilterChange("checkOut", e.target.value)}
+            />
+          </div>
+          {/* Travellers Dropdown */}
+          <div
+            className="lg:col-span-1 relative w-full min-w-[120px] max-w-[190px] flex flex-col justify-end h-full"
+            ref={travellersRef}
+          >
+            <label className="text-sm font-medium text-gray-700 block mb-2 text-right">
+              المسافرين
+            </label>
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 border border-gray-300 bg-white hover:bg-[hsl(173,100%,25%)] hover:text-white h-[48px] cursor-pointer px-3 w-full justify-end font-normal shadow-sm"
+              aria-haspopup="dialog"
+              aria-expanded={travellersOpen}
+              aria-controls="travellers-menu"
+              data-state={travellersOpen ? "open" : "closed"}
+              onClick={() => setTravellersOpen((v) => !v)}
+            >
+              <FaUserFriends className="text-[hsl(173,100%,25%)] text-lg" />
+              <span>
+                {travellers.rooms} غرفة، {travellers.adults} بالغين،{" "}
+                {travellers.children} أطفال
+              </span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="mr-2 h-5 w-5 text-gray-400"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </button>
+            {travellersOpen && (
+              <div
+                id="travellers-menu"
+                className="absolute z-20 bg-white border border-[hsl(173,100%,25%)] rounded-xl shadow-2xl mt-2 w-64 rtl text-right p-4 space-y-4 animate-fade-in"
+              >
+                {[
+                  {
+                    label: "غرف",
+                    key: "rooms",
+                    min: 1,
+                    icon: (
+                      <FaBed className="text-[hsl(173,100%,25%)] ml-2 mr-2" />
+                    ),
+                  },
+                  {
+                    label: "بالغين",
+                    key: "adults",
+                    min: 1,
+                    icon: (
+                      <FaUser className="text-[hsl(173,100%,25%)] ml-2 mr-2" />
+                    ),
+                  },
+                  {
+                    label: "أطفال",
+                    key: "children",
+                    min: 0,
+                    icon: (
+                      <FaChild className="text-[hsl(173,100%,25%)] ml-2 mr-2" />
+                    ),
+                  },
+                ].map((opt) => (
+                  <div
+                    key={opt.key}
+                    className="flex items-center justify-between"
+                  >
+                    <span className="font-medium flex items-center">
+                      {opt.icon}
+                      {opt.label}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 border border-gray-300 bg-white hover:bg-[hsl(173,100%,25%)] hover:text-white h-8 w-8"
+                        onClick={() => updateTravellers(opt.key, -1)}
+                        disabled={travellers[opt.key] <= opt.min}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="M5 12h14"></path>
+                        </svg>
+                      </button>
+                      <span className="w-4 text-center font-bold text-lg">
+                        {travellers[opt.key]}
+                      </span>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 border border-gray-300 bg-white hover:bg-[hsl(173,100%,25%)] hover:text-white h-8 w-8"
+                        onClick={() => updateTravellers(opt.key, 1)}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="M5 12h14"></path>
+                          <path d="M12 5v14"></path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
-        </div>
-
-        {/* API Status Alert */}
-        {error && (
-          <div className="flex items-center p-4 mb-6 text-yellow-700 bg-yellow-100 border border-yellow-400 rounded-lg">
-            <FaExclamationTriangle className="ml-2 text-lg" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Results Summary */}
-        {hotels.length > 0 && (
-          <div className="mb-6">
-            <p className="text-lg text-gray-700">
-              تم العثور على <span className="font-bold text-[#0c8a4d]">{hotels.length}</span> فندق
-              {searchFilters.checkIn && searchFilters.checkOut && (
-                <span className="mr-2 text-sm text-gray-500">
-                  من {new Date(searchFilters.checkIn).toLocaleDateString('ar-SA')} إلى {new Date(searchFilters.checkOut).toLocaleDateString('ar-SA')}
-                  ({calculateNights()} {calculateNights() === 1 ? "ليلة" : "ليال"})
-                </span>
+          {/* Discount Code Input (5th column) */}
+          <div className="lg:col-span-1 w-full min-w-[120px] max-w-[300px] flex flex-col justify-end h-full">
+            <label className="text-sm font-medium text-gray-700 block mb-2 text-right lg:mb-0">
+              كود الخصم
+            </label>
+            <div className="relative flex items-center h-full">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400"
+              >
+                <line x1="19" x2="5" y1="5" y2="19"></line>
+                <circle cx="6.5" cy="6.5" r="2.5"></circle>
+                <circle cx="17.5" cy="17.5" r="2.5"></circle>
+              </svg>
+              <input
+                type="text"
+                className="flex h-[48px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 pr-10 text-right shadow-sm"
+                placeholder="ادخل كود الخصم..."
+                value={discountCode}
+                onChange={(e) => setDiscountCode(e.target.value)}
+              />
+              <button
+                type="button"
+                className="absolute cursor-pointer left-3 top-1/2 -translate-y-1/2 bg-[hsl(173,100%,25%)] text-white px-3 py-1 rounded text-xs hover:bg-[hsl(173,100%,20%)] shadow"
+                onClick={checkDiscountCode}
+              >
+                تحقق
+              </button>
+            </div>
+            <div style={{ minHeight: "0px" }} className="w-full">
+              {discountError && (
+                <div className="text-red-500 text-sm mt-1 absolute">
+                  {discountError}
+                </div>
               )}
-            </p>
+              {discountInfo && (
+                <div className="text-[hsl(173,100%,25%)] text-sm absolute">
+                  تم تطبيق الخصم:{" "}
+                  {discountInfo.type === "percent"
+                    ? `${discountInfo.value}%`
+                    : `${discountInfo.value} ريال`}
+                </div>
+              )}
+            </div>
+          </div>
+          {/* Search Button (separate row, centered) */}
+          <div className="col-span-full flex justify-center mt-4">
+            <button
+              type="submit"
+              className="w-full lg:w-[250px] cursor-pointer bg-[hsl(173,100%,25%)] text-white px-6 py-3 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors duration-300 shadow-md hover:shadow-lg text-lg font-bold"
+            >
+              بحث
+            </button>
+          </div>
+          {/* Show selected nights */}
+          {nights > 0 && (
+            <div className="text-center text-sm text-gray-600 mt-2">
+              تم اختيار {nights} {nights === 1 ? "ليلة" : "ليالي"}
+            </div>
+          )}
+        </form>
+        {loading && (
+          <div className="flex justify-center items-center my-8">
+            <svg
+              className="animate-spin h-8 w-8 text-[hsl(173,100%,25%)]"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              ></circle>
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8v8z"
+              ></path>
+            </svg>
+            <span className="ml-3 text-[hsl(173,100%,25%)] font-bold">
+              جاري البحث...
+            </span>
           </div>
         )}
-
         {/* Amenities Section */}
-        <div className="mb-12">
-          <h2 className="mb-6 text-2xl font-bold text-center text-gray-900">
+        <div className="mb-12 mt-12">
+          <h2 className="mb-12 text-3xl font-bold text-center text-[hsl(173,100%,25%)] relative">
             خدمات الفنادق
+            <span className="absolute bottom-[-10px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
           </h2>
           <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
             {amenities.map((amenity, index) => (
@@ -429,54 +513,185 @@ const MakkahHotels = () => {
                 key={index}
                 className="p-6 text-center transition-shadow bg-white border border-gray-100 rounded-lg hover:shadow-lg"
               >
-                <div className="text-4xl text-[#0c8a4d] mb-4 flex justify-center">
+                <div className="text-4xl text-[hsl(173,100%,25%)] mb-4 flex justify-center">
                   {amenity.icon}
                 </div>
-                <h4 className="text-lg font-semibold text-gray-900">
+                <h4 className="text-lg font-semibold text-gray-500">
                   {amenity.title}
                 </h4>
               </div>
             ))}
           </div>
         </div>
-
-        {/* Hotels Grid */}
-        {loading ? (
+        {adminHotelsLoading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[#0c8a4d]"></div>
-            <span className="mr-4 text-lg text-gray-600">جاري البحث عن الفنادق...</span>
-          </div>
-        ) : hotels.length > 0 ? (
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {hotels.map((hotel) => (
-              <HotelCard key={hotel.id} hotel={hotel} />
-            ))}
-          </div>
-        ) : hasSearched ? (
-          <div className="py-20 text-center">
-            <FaMapMarkerAlt className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-            <h3 className="mb-2 text-xl font-semibold text-gray-600">
-              لم يتم العثور على فنادق
-            </h3>
-            <p className="mb-4 text-gray-500">
-              جرب تغيير معايير البحث أو التواريخ
-            </p>
-            <button
-              onClick={searchHotelsAPI}
-              className="px-6 py-3 bg-[#0c8a4d] text-white rounded-lg hover:bg-[#0a6e3d] transition-colors duration-300"
-            >
-              ابحث مرة أخرى
-            </button>
+            <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[hsl(173,100%,25%)]"></div>
+            <span className="mr-4 text-lg text-gray-600">
+              جاري تحميل الفنادق المميزة...
+            </span>
           </div>
         ) : (
-          <div className="py-20 text-center">
-            <FaSearch className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-            <h3 className="mb-2 text-xl font-semibold text-gray-600">
-              ابدأ البحث عن فندقك المثالي
-            </h3>
-            <p className="mb-4 text-gray-500">
-              اختر التواريخ والمعايير أعلاه ثم اضغط على "بحث"
-            </p>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {filteredHotels.map((hotel) => {
+              // Calculate room distribution
+              const { rooms, adults } = travellers;
+              const adultsPerRoom = Math.floor(adults / rooms);
+              const extraAdults = adults % rooms;
+              let roomCounts = { double: 0, triple: 0, quadruple: 0 };
+              let remainingAdults = adults;
+              // Assign quadruple rooms first if possible
+              for (let i = 0; i < rooms; i++) {
+                let thisRoomAdults = adultsPerRoom + (i < extraAdults ? 1 : 0);
+                if (thisRoomAdults >= 4) {
+                  roomCounts.quadruple++;
+                  remainingAdults -= 4;
+                } else if (thisRoomAdults === 3) {
+                  roomCounts.triple++;
+                  remainingAdults -= 3;
+                } else {
+                  roomCounts.double++;
+                  remainingAdults -= 2;
+                }
+              }
+              // Fallback if any adults left
+              if (remainingAdults > 0) {
+                if (remainingAdults === 4) roomCounts.quadruple++;
+                else if (remainingAdults === 3) roomCounts.triple++;
+                else roomCounts.double++;
+              }
+              // Get prices from hotel.roomPrices or fallback
+              const prices = hotel.roomPrices || {
+                double: hotel.pricePerNight || hotel.price || 0,
+                triple: hotel.pricePerNight || hotel.price || 0,
+                quadruple: hotel.pricePerNight || hotel.price || 0,
+              };
+              let totalPricePerNight =
+                parseFloat(prices.double) * roomCounts.double +
+                parseFloat(prices.triple) * roomCounts.triple +
+                parseFloat(prices.quadruple) * roomCounts.quadruple;
+
+              // Count weekend nights between checkIn and checkOut (exclusive of checkout)
+              const { checkIn, checkOut } = searchFilters;
+              let weekendNights = 0;
+              if (checkIn && checkOut) {
+                const start = new Date(checkIn);
+                const end = new Date(checkOut);
+                const weekendDays = Array.isArray(hotel.weekendDays)
+                  ? hotel.weekendDays
+                  : [4, 5];
+                for (
+                  let d = new Date(
+                    start.getFullYear(),
+                    start.getMonth(),
+                    start.getDate()
+                  );
+                  d < end;
+                  d.setDate(d.getDate() + 1)
+                ) {
+                  if (weekendDays.includes(d.getDay())) weekendNights++;
+                }
+              }
+              const normalNights = Math.max(0, nights - weekendNights);
+
+              // Calculate total stay price with weekend pricing
+              let totalStay = 0;
+              let normalPricePerNight = Math.round(totalPricePerNight);
+              let weekendPricePerNight = normalPricePerNight;
+
+              if (hotel.weekendEnabled && hotel.weekendPrices) {
+                // Use direct weekend prices from admin
+                console.log("[DEBUG] Hotel weekend pricing data:", {
+                  hotelId: hotel.id,
+                  weekendEnabled: hotel.weekendEnabled,
+                  roomPrices: hotel.roomPrices,
+                  weekendPrices: hotel.weekendPrices,
+                  roomCounts,
+                });
+
+                const normalWeekendTotal =
+                  (Number(hotel.roomPrices?.double) || 0) * roomCounts.double +
+                  (Number(hotel.roomPrices?.triple) || 0) * roomCounts.triple +
+                  (Number(hotel.roomPrices?.quadruple) || 0) *
+                    roomCounts.quadruple;
+
+                const weekendTotal =
+                  (Number(hotel.weekendPrices?.double) || 0) *
+                    roomCounts.double +
+                  (Number(hotel.weekendPrices?.triple) || 0) *
+                    roomCounts.triple +
+                  (Number(hotel.weekendPrices?.quadruple) || 0) *
+                    roomCounts.quadruple;
+
+                console.log("[DEBUG] Calculated totals:", {
+                  normalWeekendTotal,
+                  weekendTotal,
+                  normalNights,
+                  weekendNights,
+                });
+
+                normalPricePerNight = Math.round(normalWeekendTotal);
+                weekendPricePerNight = Math.round(weekendTotal);
+                totalStay =
+                  normalPricePerNight * normalNights +
+                  weekendPricePerNight * weekendNights;
+              } else {
+                totalStay = normalPricePerNight * nights;
+              }
+
+              // Apply discount if any
+              if (discountInfo) {
+                if (discountInfo.type === "percent") {
+                  totalStay = Math.round(
+                    totalStay * (1 - discountInfo.value / 100)
+                  );
+                  normalPricePerNight = Math.round(
+                    normalPricePerNight * (1 - discountInfo.value / 100)
+                  );
+                  weekendPricePerNight = Math.round(
+                    weekendPricePerNight * (1 - discountInfo.value / 100)
+                  );
+                } else {
+                  const discountPerNight = Math.round(
+                    discountInfo.value / nights
+                  );
+                  totalStay = Math.max(0, totalStay - discountInfo.value);
+                  normalPricePerNight = Math.max(
+                    0,
+                    normalPricePerNight - discountPerNight
+                  );
+                  weekendPricePerNight = Math.max(
+                    0,
+                    weekendPricePerNight - discountPerNight
+                  );
+                }
+              }
+
+              const originalStay = Math.round(totalPricePerNight) * nights;
+
+              return (
+                <HotelCard
+                  key={hotel.id}
+                  hotel={{
+                    ...hotel,
+                    amenities: hotel.amenities || [],
+                    options: Array.isArray(hotel.options) ? hotel.options : [],
+                    price: totalStay,
+                    originalPrice: originalStay,
+                    discountInfo,
+                    pricingDetails: {
+                      normalNights,
+                      weekendNights,
+                      normalPricePerNight,
+                      weekendPricePerNight,
+                    },
+                  }}
+                  nights={nights}
+                  checkIn={searchFilters.checkIn}
+                  checkOut={searchFilters.checkOut}
+                  roomCounts={roomCounts}
+                />
+              );
+            })}
           </div>
         )}
       </div>

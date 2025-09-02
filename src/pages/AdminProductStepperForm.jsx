@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage } from "../firebase/config";
-import { collection, addDoc, updateDoc, doc, getDocs } from "firebase/firestore";
+import { collection, addDoc, updateDoc, doc } from "firebase/firestore";
 import {
   ref,
   uploadBytes,
@@ -27,6 +27,12 @@ const defaultProduct = {
   images: [],
   options: [],
   tripType: "",
+  // New fields for flexible product cards
+  badge: "", // e.g., "الأكثر طلباً", "عرض خاص", etc.
+  features: [], // Array of feature strings
+  showBadge: false,
+  showFeatures: true,
+  cardStyle: "default", // default, featured, premium
 };
 
 const optionTypes = [
@@ -40,16 +46,15 @@ const optionTypes = [
   { value: "file", label: "ملف" },
 ];
 
-const categoriesList = ["عمرة كاملة", "عمرة ترانزيت", "عمرة مرنة"];
-
 const steps = [
   "معلومات أساسية",
   "التسعير والمخزون",
+  "تخصيص البطاقة",
   "الخيارات والمتغيرات",
   "مراجعة وحفظ",
 ];
 
-const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
+const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
   const [step, setStep] = useState(0);
   const [product, setProduct] = useState(defaultProduct);
   const [uploading, setUploading] = useState(false);
@@ -59,26 +64,6 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
   const navigate = useNavigate();
   const [loginStatus, setLoginStatus] = useState("");
   const [toast, setToast] = useState("");
-  const [tripCategories, setTripCategories] = useState([]);
-
-  // Fetch trip categories from Firebase
-  useEffect(() => {
-    const fetchTripCategories = async () => {
-      try {
-        const querySnapshot = await getDocs(collection(db, "categories"));
-        const categoriesData = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          slug: doc.data().slug,
-          name: doc.data().name,
-        }));
-        setTripCategories(categoriesData);
-      } catch (err) {
-        console.error("Error fetching categories:", err);
-      }
-    };
-
-    fetchTripCategories();
-  }, []);
 
   // Auth check
   useEffect(() => {
@@ -111,17 +96,6 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setProduct((prev) => ({ ...prev, [name]: value }));
-  };
-  const handleCategoryChange = (cat) => {
-    setProduct((prev) => {
-      const exists = prev.categories.includes(cat);
-      return {
-        ...prev,
-        categories: exists
-          ? prev.categories.filter((c) => c !== cat)
-          : [...prev.categories, cat],
-      };
-    });
   };
   // Main product image upload logic (same as before)
   const handleImageUpload = async (e) => {
@@ -253,33 +227,63 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
   };
   const removeOptionValue = (idx, vIdx) => {
     setProduct((prev) => {
-      const newOptions = [...prev.options];
-      const newValues = newOptions[idx].values.filter((_, i) => i !== vIdx);
-      newOptions[idx] = { ...newOptions[idx], values: newValues };
-      return { ...prev, options: newOptions };
+      const options = [...prev.options];
+      options[idx].values.splice(vIdx, 1);
+      return { ...prev, options };
+    });
+  };
+
+  // New functions for managing features and badges
+  const addFeature = () => {
+    setProduct((prev) => ({
+      ...prev,
+      features: [...prev.features, ""],
+    }));
+  };
+
+  const updateFeature = (idx, value) => {
+    setProduct((prev) => {
+      const features = [...prev.features];
+      features[idx] = value;
+      return { ...prev, features };
+    });
+  };
+
+  const removeFeature = (idx) => {
+    setProduct((prev) => ({
+      ...prev,
+      features: prev.features.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const moveFeature = (from, to) => {
+    setProduct((prev) => {
+      const features = [...prev.features];
+      const [moved] = features.splice(from, 1);
+      features.splice(to, 0, moved);
+      return { ...prev, features };
     });
   };
 
   // Step validation
   const validateStep = () => {
-    if (step === 0) {
-      if (!product.name || !product.description) {
-        setError("الاسم والوصف مطلوبان.");
+    switch (step) {
+      case 0:
+        return product.name && product.description;
+      case 1:
+        return product.price;
+      case 2:
+        // Card customization step - no required fields, all optional
+        return true;
+      case 3:
+        // Options step - no required fields, all optional
+        return true;
+      case 4:
+        // Review step - no validation needed
+        return true;
+      default:
         return false;
-      }
-      if (!product.tripType) {
-        setError("نوع الرحلة مطلوب.");
-        return false;
-      }
     }
-    if (step === 1) {
-      if (!product.price) {
-        setError("السعر مطلوب.");
-        return false;
-      }
-    }
-    setError("");
-    return true;
   };
 
   // Clean product before save
@@ -298,29 +302,38 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
     if (Array.isArray(cleaned.options)) {
       cleaned.options = cleaned.options.filter((opt) => {
         console.log("Checking option:", opt);
-        
+
         // Only remove if completely empty or no label
         if (!opt || !opt.label || opt.label.trim() === "") {
           console.log("Removing option - no label");
           return false;
         }
-        
+
         // Ensure values is always an array
         if (!opt.values || !Array.isArray(opt.values)) {
           opt.values = [];
         }
-        
+
         // For list and radio types, only remove if they have no values at all
         if (opt.type === "list" || opt.type === "radio") {
-          const validValues = opt.values.filter((v) => v && typeof v === 'string' && v.trim() !== "");
+          const validValues = opt.values.filter(
+            (v) => v && typeof v === "string" && v.trim() !== ""
+          );
           if (validValues.length === 0) {
             console.log("Removing list/radio option - no valid values");
             return false;
           }
           opt.values = validValues;
         }
-        
-        console.log("Keeping option:", opt.label, "with type:", opt.type, "values:", opt.values);
+
+        console.log(
+          "Keeping option:",
+          opt.label,
+          "with type:",
+          opt.type,
+          "values:",
+          opt.values
+        );
         return true;
       });
     }
@@ -372,7 +385,6 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
       setTimeout(() => {
         navigate("/admin/products");
       }, 1500); // Wait 1.5 seconds to show the success toast
-
     } catch (e) {
       setError("فشل حفظ المنتج. يرجى المحاولة مرة أخرى.");
       console.error("Firestore save error:", e);
@@ -387,13 +399,13 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
         <React.Fragment key={s}>
           <div
             className={`flex flex-col items-center ${
-              idx === step ? "text-[#0c8a4d]" : "text-gray-400"
+              idx === step ? "text-[hsl(173,100%,25%)]" : "text-gray-400"
             }`}
           >
             <div
               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold border-2 ${
                 idx === step
-                  ? "border-[#0c8a4d] bg-white"
+                  ? "border-[hsl(173,100%,25%)] bg-white"
                   : "border-gray-300 bg-gray-100"
               }`}
             >
@@ -435,24 +447,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                 required
               />
             </div>
-            <div>
-              <label className="block mb-1 font-medium">نوع الرحلة *</label>
-              <select
-                name="tripType"
-                value={product.tripType}
-                onChange={handleChange}
-                className="w-full p-2 border rounded"
-                required
-              >
-                <option value="">اختر نوع الرحلة</option>
-                {tripCategories.map((category) => (
-                  <option key={category.slug} value={category.slug}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div></div>
+            <div>{/* Removed tripType select as requested */}</div>
             <div>
               <label className="block mb-1 font-medium">الوسوم</label>
               <input
@@ -477,6 +472,60 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
                 label="اضغط أو اسحب الصور هنا للرفع"
                 accept="image/*"
               />
+              {product.images && product.images.length > 0 && (
+                <div className="mt-4 space-y-4">
+                  {product.images.map((img, idx) => (
+                    <div
+                      key={img.url || idx}
+                      className="flex items-center gap-4 bg-gray-50 p-2 rounded"
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.name || `صورة ${idx + 1}`}
+                        className="w-16 h-16 object-cover rounded"
+                      />
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm font-medium">
+                          العرض (px):
+                        </label>
+                        <input
+                          type="number"
+                          min={10}
+                          max={2000}
+                          className="w-20 p-1 border rounded"
+                          value={img.width || ""}
+                          onChange={(e) => {
+                            const width = parseInt(e.target.value, 10) || "";
+                            setProduct((prev) => {
+                              const images = [...prev.images];
+                              images[idx] = { ...images[idx], width };
+                              return { ...prev, images };
+                            });
+                          }}
+                        />
+                        <label className="text-sm font-medium">
+                          الارتفاع (px):
+                        </label>
+                        <input
+                          type="number"
+                          min={10}
+                          max={2000}
+                          className="w-20 p-1 border rounded"
+                          value={img.height || ""}
+                          onChange={(e) => {
+                            const height = parseInt(e.target.value, 10) || "";
+                            setProduct((prev) => {
+                              const images = [...prev.images];
+                              images[idx] = { ...images[idx], height };
+                              return { ...prev, images };
+                            });
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         );
@@ -507,6 +556,162 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
           </div>
         );
       case 2:
+        return (
+          <div className="space-y-6">
+            {/* Badge Settings */}
+            <div className="border rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-4">
+                <input
+                  type="checkbox"
+                  id="showBadge"
+                  checked={product.showBadge}
+                  onChange={(e) =>
+                    setProduct((prev) => ({
+                      ...prev,
+                      showBadge: e.target.checked,
+                    }))
+                  }
+                  className="rounded"
+                />
+                <label htmlFor="showBadge" className="font-medium">
+                  إظهار شارة على البطاقة
+                </label>
+              </div>
+              {product.showBadge && (
+                <div>
+                  <label className="block mb-1 font-medium">نص الشارة</label>
+                  <input
+                    name="badge"
+                    value={product.badge}
+                    onChange={handleChange}
+                    className="w-full p-2 border rounded"
+                    placeholder="مثال: الأكثر طلباً، عرض خاص، جديد"
+                  />
+                  <p className="text-sm text-gray-500 mt-1">
+                    سيظهر هذا النص كشارة على البطاقة
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Features List */}
+            <div className="border rounded-lg p-4">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="showFeatures"
+                    checked={product.showFeatures}
+                    onChange={(e) =>
+                      setProduct((prev) => ({
+                        ...prev,
+                        showFeatures: e.target.checked,
+                      }))
+                    }
+                    className="rounded"
+                  />
+                  <label htmlFor="showFeatures" className="font-medium">
+                    إظهار قائمة المميزات
+                  </label>
+                </div>
+                {product.showFeatures && (
+                  <button
+                    type="button"
+                    onClick={addFeature}
+                    className="bg-[hsl(173,100%,25%)] text-white px-3 py-1 rounded text-sm hover:bg-[hsl(173,100%,20%)]"
+                  >
+                    إضافة ميزة
+                  </button>
+                )}
+              </div>
+
+              {product.showFeatures && (
+                <div className="space-y-3">
+                  {product.features.length === 0 ? (
+                    <p className="text-gray-500 text-sm">
+                      لا توجد مميزات مضافة
+                    </p>
+                  ) : (
+                    product.features.map((feature, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => moveFeature(idx, idx - 1)}
+                            disabled={idx === 0}
+                            className="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveFeature(idx, idx + 1)}
+                            disabled={idx === product.features.length - 1}
+                            className="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
+                          >
+                            ↓
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={feature}
+                          onChange={(e) => updateFeature(idx, e.target.value)}
+                          className="flex-1 p-2 border rounded"
+                          placeholder="مثال: إقامة 5 ليالي في مكة المكرمة (فندق 3 نجوم)"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeFeature(idx)}
+                          className="text-red-500 hover:text-red-700 px-2 py-1"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Card Style */}
+            <div className="border rounded-lg p-4">
+              <label className="block mb-2 font-medium">نمط البطاقة</label>
+              <div className="grid grid-cols-1 gap-3">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="cardStyle"
+                    value="default"
+                    checked={product.cardStyle === "default"}
+                    onChange={handleChange}
+                  />
+                  <span>عادي</span>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="cardStyle"
+                    value="featured"
+                    checked={product.cardStyle === "featured"}
+                    onChange={handleChange}
+                  />
+                  <span>مميز (مع إطار ملون)</span>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="cardStyle"
+                    value="premium"
+                    checked={product.cardStyle === "premium"}
+                    onChange={handleChange}
+                  />
+                  <span>بريميوم (مع تأثيرات خاصة)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        );
+      case 3:
         return (
           <div>
             <label className="block mb-1 font-medium">
@@ -653,7 +858,7 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
               ))}
               <button
                 type="button"
-                className="bg-[#0c8a4d] cursor-pointer text-white px-4 py-2 rounded hover:bg-green-800"
+                className="bg-[hsl(173,100%,25%)] cursor-pointer text-white px-4 py-2 rounded hover:bg-[hsl(173,100%,20%)]"
                 onClick={addOption}
               >
                 إضافة خيار
@@ -661,92 +866,126 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
             </div>
           </div>
         );
-      case 3:
+      case 4:
         return (
-          <div>
-            <div className="p-4 mb-6 rounded-lg shadow bg-gray-50">
-              <div className="flex gap-4">
-                {product.images[0] && (
-                  <img
-                    src={product.images[0].url}
-                    alt="preview"
-                    className="object-cover w-24 h-24 rounded"
-                  />
-                )}
-                <div>
-                  <div className="text-lg font-bold text-[#0c8a4d]">
-                    {product.name || "اسم المنتج"}
-                  </div>
-                  <div className="text-gray-600">
-                    {product.description || "وصف المنتج..."}
-                  </div>
-                  <div className="text-[#0c8a4d] font-bold mt-2">
-                    {product.price ? `${product.price} ريال` : "السعر"}
-                  </div>
+          <div className="p-4 mb-6 rounded-lg shadow bg-gray-50">
+            <div className="flex gap-4">
+              {product.images[0] && (
+                <img
+                  src={product.images[0].url}
+                  alt="preview"
+                  className="object-cover w-24 h-24 rounded"
+                />
+              )}
+              <div>
+                <div className="text-lg font-bold text-[hsl(173,100%,25%)]">
+                  {product.name || "اسم المنتج"}
+                </div>
+                <div className="text-gray-600">
+                  {product.description || "وصف المنتج..."}
+                </div>
+                <div className="text-[hsl(173,100%,25%)] font-bold mt-2">
+                  {product.price ? `${product.price} ريال` : "السعر"}
                 </div>
               </div>
-              {/* Review Options */}
-              {product.options.length > 0 && (
-                <div className="pt-4 mt-4 border-t border-gray-200">
-                  <h4 className="mb-3 text-lg font-bold text-gray-800">
-                    الخيارات المضافة
-                  </h4>
-                  <div className="space-y-4">
-                    {product.options.map((opt, idx) => (
-                      <div
-                        key={idx}
-                        className="p-4 bg-white border border-gray-200 rounded-lg shadow-sm"
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="font-bold text-gray-900">
-                            {opt.label}
-                            {opt.required && (
-                              <span className="text-red-500 ml-1.5">*</span>
-                            )}
-                          </div>
-                          <span className="bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-                            {optionTypes.find((t) => t.value === opt.type)
-                              ?.label || opt.type}
-                          </span>
-                        </div>
-                        {opt.values &&
-                          opt.values.length > 0 &&
-                          (opt.type === "list" || opt.type === "radio") && (
-                            <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
-                              {opt.values.map(
-                                (val, vIdx) =>
-                                  val && (
-                                    <span
-                                      key={vIdx}
-                                      className="px-3 py-1 text-sm font-medium text-green-800 bg-green-100 rounded-full"
-                                    >
-                                      {val}
-                                    </span>
-                                  )
-                              )}
-                            </div>
-                          )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="mb-4 text-gray-700">
-              راجع جميع البيانات ثم اضغط حفظ لإضافة المنتج.
             </div>
 
-            {saving ? (
-              <div className="text-blue-600">جاري الحفظ...</div>
-            ) : (
-              <button
-                type="button"
-                className="bg-[#0c8a4d] text-white cursor-pointer px-6 py-3 rounded hover:bg-green-800"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                حفظ المنتج
-              </button>
+            {/* Card Customization Review */}
+            <div className="pt-4 mt-4 border-t border-gray-200">
+              <h4 className="mb-3 text-lg font-bold text-gray-800">
+                تخصيص البطاقة
+              </h4>
+
+              {/* Badge */}
+              {product.showBadge && product.badge && (
+                <div className="mb-2">
+                  <span className="text-sm text-gray-600">الشارة:</span>
+                  <span className="bg-red-500 text-white px-2 py-1 rounded text-sm mr-2">
+                    {product.badge}
+                  </span>
+                </div>
+              )}
+
+              {/* Card Style */}
+              <div className="mb-2">
+                <span className="text-sm text-gray-600">نمط البطاقة:</span>
+                <span className="text-sm font-medium mr-2">
+                  {product.cardStyle === "featured"
+                    ? "مميز"
+                    : product.cardStyle === "premium"
+                    ? "بريميوم"
+                    : "عادي"}
+                </span>
+              </div>
+
+              {/* Features */}
+              {product.showFeatures &&
+                product.features &&
+                product.features.length > 0 && (
+                  <div className="mb-2">
+                    <span className="text-sm text-gray-600">
+                      المميزات ({product.features.length}):
+                    </span>
+                    <ul className="mt-1 space-y-1">
+                      {product.features.map((feature, index) => (
+                        <li
+                          key={index}
+                          className="text-sm text-gray-700 flex items-start gap-2"
+                        >
+                          <i className="fas fa-check text-[hsl(173,100%,25%)] mt-1 flex-shrink-0"></i>
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+            </div>
+
+            {/* Review Options */}
+            {product.options.length > 0 && (
+              <div className="pt-4 mt-4 border-t border-gray-200">
+                <h4 className="mb-3 text-lg font-bold text-gray-800">
+                  الخيارات المضافة
+                </h4>
+                <div className="space-y-4">
+                  {product.options.map((opt, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 bg-white border border-gray-200 rounded-lg shadow-sm"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="font-bold text-gray-900">
+                          {opt.label}
+                          {opt.required && (
+                            <span className="text-red-500 ml-1.5">*</span>
+                          )}
+                        </div>
+                        <span className="bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+                          {optionTypes.find((t) => t.value === opt.type)
+                            ?.label || opt.type}
+                        </span>
+                      </div>
+                      {opt.values &&
+                        opt.values.length > 0 &&
+                        (opt.type === "list" || opt.type === "radio") && (
+                          <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
+                            {opt.values.map(
+                              (val, vIdx) =>
+                                val && (
+                                  <span
+                                    key={vIdx}
+                                    className="px-3 py-1 text-sm font-medium text-[hsl(173,100%,25%)] bg-green-100 rounded-full"
+                                  >
+                                    {val}
+                                  </span>
+                                )
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         );
@@ -789,9 +1028,19 @@ const AdminProductStepperForm = ({ onClose, onSave, productToEdit }) => {
               {step < steps.length - 1 && (
                 <button
                   type="submit"
-                  className="cursor-pointer px-6 py-2 rounded bg-[#0c8a4d] text-white hover:bg-green-800"
+                  className="cursor-pointer px-6 py-2 rounded bg-[hsl(173,100%,25%)] text-white hover:bg-[hsl(173,100%,20%)]"
                 >
                   التالي
+                </button>
+              )}
+              {step === steps.length - 1 && (
+                <button
+                  type="button"
+                  className="cursor-pointer px-6 py-2 rounded bg-[hsl(173,100%,25%)] text-white hover:bg-[hsl(173,100%,20%)]"
+                  onClick={handleSave}
+                  disabled={saving}
+                >
+                  {saving ? "جاري الحفظ..." : "حفظ المنتج"}
                 </button>
               )}
             </div>

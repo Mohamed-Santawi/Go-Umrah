@@ -1,6 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import ProductCard from "../components/ProductCard";
+import Hero from "../components/Hero";
+import storeHero from "../assets/islamic/store_hero.jpg";
+import { collection, getDoc, doc } from "firebase/firestore";
+import { db } from "../firebase/config";
 import {
   FaTshirt,
   FaSuitcase,
@@ -8,17 +13,234 @@ import {
   FaGift,
   FaMobileAlt,
   FaTags,
+  FaRegQuestionCircle,
 } from "react-icons/fa";
-import ProductCard from "../components/ProductCard";
-import Hero from "../components/Hero";
-import storeHero from "../assets/islamic/store_hero.jpg";
-
+import { Link } from "react-router-dom";
+import { getStoreCategories } from "../services/storeCategoriesApi";
+import { Helmet } from "react-helmet-async";
+import { motion } from "framer-motion";
 const Store = () => {
   const [filters, setFilters] = useState({
     category: "all",
     priceRange: "all",
     sortBy: "popularity",
   });
+
+  const [categories, setCategories] = useState([]);
+  const [searchResults, setSearchResults] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Discount code states
+  const [discountCode, setDiscountCode] = useState("");
+  const [discountInfo, setDiscountInfo] = useState(null);
+  const [discountError, setDiscountError] = useState("");
+  // Check discount code logic
+  const checkDiscountCode = async () => {
+    setDiscountError("");
+    setDiscountInfo(null);
+    if (!discountCode.trim()) {
+      setDiscountError("يرجى إدخال كود الخصم.");
+      return;
+    }
+    try {
+      const docRef = doc(db, "discountCodes", discountCode.trim());
+      const docSnap = await getDoc(docRef);
+      if (!docSnap.exists()) {
+        setDiscountError("كود الخصم غير صحيح أو منتهي.");
+        return;
+      }
+      const data = docSnap.data();
+      if (data.category !== "المتجر") {
+        setDiscountError("هذا الكود لا يعمل إلا في صفحة المتجر.");
+        return;
+      }
+      setDiscountInfo(data);
+    } catch {
+      setDiscountError("حدث خطأ أثناء التحقق من الكود.");
+    }
+  };
+
+  const initialCategories = [
+    {
+      id: 1,
+      icon: "tshirt",
+      title: "ملابس الإحرام",
+      description: "ملابس إحرام للرجال والنساء بأفضل الخامات",
+      link: "/ihram-clothing",
+      products: [
+        {
+          id: 1,
+          image: "/img/islamic/ihram_men.jpg",
+          title: "ثوب إحرام للرجال",
+          description:
+            "ثوب إحرام للرجال من القطن عالي الجودة، مريح وسهل الارتداء",
+          price: 80,
+          rating: 4.5,
+          badge: "الأكثر مبيعاً",
+          badgeType: "bestseller",
+        },
+        {
+          id: 2,
+          image: "/img/islamic/ihram_women.jpg",
+          title: "ملابس إحرام للنساء",
+          description: "ملابس إحرام للنساء من القطن عالي الجودة، مريحة وعملية",
+          price: 102,
+          originalPrice: 120,
+          rating: 4,
+          badge: "خصم 15%",
+          badgeType: "discount",
+        },
+        {
+          id: 3,
+          image: "/img/islamic/ihram_premium.jpg",
+          title: "طقم إحرام فاخر",
+          description: "طقم إحرام فاخر يشمل ثوبين وحزام وحقيبة تخزين",
+          price: 150,
+          rating: 5,
+        },
+      ],
+    },
+    {
+      id: 2,
+      icon: "suitcase",
+      title: "إكسسوارات",
+      description: "إكسسوارات وأدوات ضرورية لرحلة العمرة",
+      link: "/accessories",
+      products: [
+        {
+          id: 1,
+          image: "/img/islamic/prayer_rug.jpg",
+          title: "سجادة صلاة فاخرة",
+          description:
+            "سجادة صلاة فاخرة مصنوعة من أجود أنواع القطن، خفيفة الوزن وسهلة الحمل",
+          price: 60,
+          rating: 4.5,
+        },
+        {
+          id: 2,
+          image: "/img/islamic/prayer_beads.jpg",
+          title: "مسبحة خشبية فاخرة",
+          description: "مسبحة خشبية فاخرة مصنوعة يدوياً من خشب الزيتون",
+          price: 45,
+          rating: 4,
+          badge: "جديد",
+          badgeType: "new",
+        },
+        {
+          id: 3,
+          image: "/img/islamic/travel_bag.jpg",
+          title: "حقيبة سفر للعمرة",
+          description:
+            "حقيبة سفر عملية مصممة خصيصاً لرحلات العمرة، مقاومة للماء ومتينة",
+          price: 120,
+          rating: 5,
+        },
+      ],
+    },
+    {
+      id: 3,
+      icon: "book",
+      title: "كتب ومطبوعات",
+      description: "كتب ومطبوعات دينية وأدعية للعمرة والحج",
+      link: "/books",
+      products: [
+        {
+          id: 1,
+          image: "/img/islamic/umrah_guide.jpg",
+          title: "دليل العمرة المصور",
+          description: "دليل شامل ومصور لمناسك العمرة خطوة بخطوة",
+          price: 35,
+          rating: 5,
+          badge: "الأكثر مبيعاً",
+          badgeType: "bestseller",
+        },
+        {
+          id: 2,
+          image: "/img/islamic/quran.jpg",
+          title: "مصحف مدينة (حجم متوسط)",
+          description: "مصحف مدينة بحجم متوسط، طباعة واضحة وجودة عالية",
+          price: 25,
+          rating: 5,
+        },
+        {
+          id: 3,
+          image: "/img/islamic/dua_book.jpg",
+          title: "كتاب الأدعية والأذكار",
+          description: "كتاب شامل للأدعية والأذكار اليومية وأدعية العمرة والحج",
+          price: 30,
+          rating: 4.5,
+        },
+      ],
+    },
+    {
+      id: 4,
+      icon: "gift",
+      title: "هدايا وتذكارات",
+      description: "هدايا وتذكارات من الحرمين الشريفين",
+      link: "/gifts",
+      products: [],
+    },
+    {
+      id: 5,
+      icon: "mobile",
+      title: "إلكترونيات",
+      description: "أجهزة إلكترونية وملحقاتها لرحلة العمرة",
+      link: "/electronics",
+      products: [],
+    },
+    {
+      id: 6,
+      icon: "tags",
+      title: "عروض خاصة",
+      description: "منتجات بخصومات خاصة لفترة محدودة",
+      link: "/special-offers",
+      products: [],
+    },
+  ];
+
+  const iconOptions = [
+    {
+      value: "tshirt",
+      label: "ملابس الإحرام",
+      icon: <FaTshirt className="text-3xl text-[hsl(173,100%,25%)]" />,
+    },
+    {
+      value: "suitcase",
+      label: "إكسسوارات",
+      icon: <FaSuitcase className="text-3xl text-[hsl(173,100%,25%)]" />,
+    },
+    {
+      value: "book",
+      label: "كتب ومطبوعات",
+      icon: <FaBook className="text-3xl text-[hsl(173,100%,25%)]" />,
+    },
+    {
+      value: "gift",
+      label: "هدايا وتذكارات",
+      icon: <FaGift className="text-3xl text-[hsl(173,100%,25%)]" />,
+    },
+    {
+      value: "mobile",
+      label: "إلكترونيات",
+      icon: <FaMobileAlt className="text-3xl text-[hsl(173,100%,25%)]" />,
+    },
+    {
+      value: "tags",
+      label: "عروض خاصة",
+      icon: <FaTags className="text-3xl text-[hsl(173,100%,25%)]" />,
+    },
+  ];
+
+  // Fetch categories from Firestore
+  useEffect(() => {
+    const fetchCategories = async () => {
+      setLoading(true);
+      const cats = await getStoreCategories();
+      setCategories(cats.length ? cats : initialCategories);
+      setLoading(false);
+    };
+    fetchCategories();
+  }, []);
 
   const handleFilterChange = (e) => {
     setFilters({
@@ -27,148 +249,103 @@ const Store = () => {
     });
   };
 
-  const categories = [
-    {
-      icon: <FaTshirt className="text-4xl text-[#0c8a4d]" />,
-      title: "ملابس الإحرام",
-      description: "ملابس إحرام للرجال والنساء بأفضل الخامات",
-      link: "#ihram-clothing",
-    },
-    {
-      icon: <FaSuitcase className="text-4xl text-[#0c8a4d]" />,
-      title: "إكسسوارات",
-      description: "إكسسوارات وأدوات ضرورية لرحلة العمرة",
-      link: "#accessories",
-    },
-    {
-      icon: <FaBook className="text-4xl text-[#0c8a4d]" />,
-      title: "كتب ومطبوعات",
-      description: "كتب ومطبوعات دينية وأدعية للعمرة والحج",
-      link: "#books",
-    },
-    {
-      icon: <FaGift className="text-4xl text-[#0c8a4d]" />,
-      title: "هدايا وتذكارات",
-      description: "هدايا وتذكارات من الحرمين الشريفين",
-      link: "#gifts",
-    },
-    {
-      icon: <FaMobileAlt className="text-4xl text-[#0c8a4d]" />,
-      title: "إلكترونيات",
-      description: "أجهزة إلكترونية وملحقاتها لرحلة العمرة",
-      link: "#electronics",
-    },
-    {
-      icon: <FaTags className="text-4xl text-[#0c8a4d]" />,
-      title: "عروض خاصة",
-      description: "منتجات بخصومات خاصة لفترة محدودة",
-      link: "#special-offers",
-    },
-  ];
+  const handleSearch = (e) => {
+    e.preventDefault();
+    let filteredCategories = categories;
+    let filteredProducts = [];
+    if (filters.category !== "all") {
+      filteredCategories = categories.filter(
+        (cat) =>
+          cat.link.replace("/", "") === filters.category ||
+          cat.title.includes(filters.category) ||
+          cat.icon === filters.category
+      );
+    }
+    filteredCategories.forEach((cat) => {
+      let prods = cat.products || [];
+      if (filters.priceRange !== "all") {
+        prods = prods.filter((p) => {
+          const price = Number(p.price);
+          if (filters.priceRange === "0-50") return price >= 0 && price <= 50;
+          if (filters.priceRange === "50-100")
+            return price > 50 && price <= 100;
+          if (filters.priceRange === "100-200")
+            return price > 100 && price <= 200;
+          if (filters.priceRange === "200+") return price > 200;
+          return true;
+        });
+      }
+      filteredProducts.push(...prods.map((p) => ({ ...p, category: cat })));
+    });
+    // Sorting
+    if (filters.sortBy === "price-asc") {
+      filteredProducts.sort((a, b) => a.price - b.price);
+    } else if (filters.sortBy === "price-desc") {
+      filteredProducts.sort((a, b) => b.price - a.price);
+    } else if (filters.sortBy === "popularity") {
+      filteredProducts.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    } // else newest: keep as is
+    setSearchResults({
+      categories: filteredCategories,
+      products: filteredProducts,
+    });
+  };
 
-  const ihramProducts = [
-    {
-      image: "/img/islamic/ihram_men.jpg",
-      title: "ثوب إحرام للرجال",
-      description: "ثوب إحرام للرجال من القطن عالي الجودة، مريح وسهل الارتداء",
-      price: 80,
-      rating: 4.5,
-      badge: "الأكثر مبيعاً",
-      badgeType: "bestseller",
-    },
-    {
-      image: "/img/islamic/ihram_women.jpg",
-      title: "ملابس إحرام للنساء",
-      description: "ملابس إحرام للنساء من القطن عالي الجودة، مريحة وعملية",
-      price: 102,
-      originalPrice: 120,
-      rating: 4,
-      badge: "خصم 15%",
-      badgeType: "discount",
-    },
-    {
-      image: "/img/islamic/ihram_premium.jpg",
-      title: "طقم إحرام فاخر",
-      description: "طقم إحرام فاخر يشمل ثوبين وحزام وحقيبة تخزين",
-      price: 150,
-      rating: 5,
-    },
-  ];
+  const displayedCategories = searchResults
+    ? searchResults.categories
+    : categories;
 
-  const accessoriesProducts = [
-    {
-      image: "/img/islamic/prayer_rug.jpg",
-      title: "سجادة صلاة فاخرة",
-      description:
-        "سجادة صلاة فاخرة مصنوعة من أجود أنواع القطن، خفيفة الوزن وسهلة الحمل",
-      price: 60,
-      rating: 4.5,
-    },
-    {
-      image: "/img/islamic/prayer_beads.jpg",
-      title: "مسبحة خشبية فاخرة",
-      description: "مسبحة خشبية فاخرة مصنوعة يدوياً من خشب الزيتون",
-      price: 45,
-      rating: 4,
-      badge: "جديد",
-      badgeType: "new",
-    },
-    {
-      image: "/img/islamic/travel_bag.jpg",
-      title: "حقيبة سفر للعمرة",
-      description:
-        "حقيبة سفر عملية مصممة خصيصاً لرحلات العمرة، مقاومة للماء ومتينة",
-      price: 120,
-      rating: 5,
-    },
-  ];
+  const getCategoryProducts = (cat) => {
+    if (!searchResults) return cat.products || [];
+    return searchResults.products.filter((p) => p.category.id === cat.id);
+  };
 
-  const booksProducts = [
-    {
-      image: "/img/islamic/umrah_guide.jpg",
-      title: "دليل العمرة المصور",
-      description: "دليل شامل ومصور لمناسك العمرة خطوة بخطوة",
-      price: 35,
-      rating: 5,
-      badge: "الأكثر مبيعاً",
-      badgeType: "bestseller",
-    },
-    {
-      image: "/img/islamic/quran.jpg",
-      title: "مصحف مدينة (حجم متوسط)",
-      description: "مصحف مدينة بحجم متوسط، طباعة واضحة وجودة عالية",
-      price: 25,
-      rating: 5,
-    },
-    {
-      image: "/img/islamic/dua_book.jpg",
-      title: "كتاب الأدعية والأذكار",
-      description: "كتاب شامل للأدعية والأذكار اليومية وأدعية العمرة والحج",
-      price: 30,
-      rating: 4.5,
-    },
-  ];
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-gray-50 pt-16 md:pt-10">
+        <Header />
+        <div className="text-center py-20 text-gray-500 text-xl">
+          جاري التحميل...
+        </div>
+        <Footer />
+      </main>
+    );
+  }
 
   return (
     <>
-      <Header />
-      <main className="min-h-screen bg-gray-50 pt-16 md:pt-20">
-        {/* Hero Section */}
-        <Hero
-          title="متجر جو عمرة"
-          description="كل ما تحتاجه لرحلة عمرة مميزة"
-          image={storeHero}
+      <Helmet>
+        <title>Store | Go Umrah</title>
+        <meta
+          name="description"
+          content="Shop Umrah essentials and gifts at the Go Umrah store."
         />
+      </Helmet>
+      <Header />
+      <main className="min-h-screen bg-gray-50 pt-16 md:pt-10">
+        {/* Hero Section */}
 
         {/* Filter Section */}
-        <section className="py-8 sm:py-12">
+        <motion.section
+          initial={{ opacity: 0, y: 100, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{
+            duration: 1.5,
+            ease: [0.43, 0.13, 0.23, 0.96], // Custom easing curve for smoother motion
+            delay: 0.3, // Add a slight delay for better effect
+            opacity: { duration: 2 }, // Fade in takes longer
+            scale: { duration: 1.8 }, // Scale animation is slower
+          }}
+          className="py-8 sm:py-12"
+        >
           <div className="container mx-auto px-4">
             <div className="bg-white rounded-lg shadow-md p-6">
-              <h2 className="text-xl sm:text-2xl font-semibold mb-6">
+              <h2 className="text-xl sm:text-2xl text-[hsl(173,100%,25%)] font-semibold mb-6">
                 ابحث عن المنتجات
               </h2>
-              <form>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <form onSubmit={handleSearch}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  {/* ...existing code for category, price, sort... */}
                   <div>
                     <label
                       htmlFor="product-category"
@@ -181,17 +358,16 @@ const Store = () => {
                       name="category"
                       value={filters.category}
                       onChange={handleFilterChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2"
                     >
                       <option value="all">جميع الفئات</option>
-                      <option value="clothing">ملابس الإحرام</option>
-                      <option value="accessories">إكسسوارات</option>
-                      <option value="books">كتب ومطبوعات</option>
-                      <option value="gifts">هدايا وتذكارات</option>
-                      <option value="electronics">إلكترونيات</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.link.replace("/", "")}>
+                          {cat.title}
+                        </option>
+                      ))}
                     </select>
                   </div>
-
                   <div>
                     <label
                       htmlFor="price-range"
@@ -204,7 +380,7 @@ const Store = () => {
                       name="priceRange"
                       value={filters.priceRange}
                       onChange={handleFilterChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2"
                     >
                       <option value="all">جميع الأسعار</option>
                       <option value="0-50">0 - 50 ريال</option>
@@ -213,7 +389,6 @@ const Store = () => {
                       <option value="200+">أكثر من 200 ريال</option>
                     </select>
                   </div>
-
                   <div>
                     <label
                       htmlFor="sort-by"
@@ -226,7 +401,7 @@ const Store = () => {
                       name="sortBy"
                       value={filters.sortBy}
                       onChange={handleFilterChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2"
                     >
                       <option value="popularity">الأكثر شعبية</option>
                       <option value="price-asc">
@@ -238,11 +413,63 @@ const Store = () => {
                       <option value="newest">الأحدث</option>
                     </select>
                   </div>
-
+                  {/* Discount code input */}
+                  <div className="lg:col-span-1 w-full min-w-[120px] max-w-[300px] flex flex-col justify-end h-full">
+                    <label className="text-sm font-medium text-gray-700 block mb-2 text-right lg:mb-0">
+                      كود الخصم
+                    </label>
+                    <div className="relative flex items-center h-full">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400"
+                      >
+                        <line x1="19" x2="5" y1="5" y2="19"></line>
+                        <circle cx="6.5" cy="6.5" r="2.5"></circle>
+                        <circle cx="17.5" cy="17.5" r="2.5"></circle>
+                      </svg>
+                      <input
+                        type="text"
+                        className="flex h-[48px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(173,100%,25%)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 pr-10 text-right shadow-sm"
+                        placeholder="ادخل كود الخصم..."
+                        value={discountCode}
+                        onChange={(e) => setDiscountCode(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="absolute cursor-pointer left-3 top-1/2 -translate-y-1/2 bg-[hsl(173,100%,25%)] text-white px-3 py-1 rounded text-xs hover:bg-[hsl(173,100%,20%)] shadow"
+                        onClick={checkDiscountCode}
+                      >
+                        تحقق
+                      </button>
+                    </div>
+                    <div style={{ minHeight: "0px" }} className="w-full">
+                      {discountError && (
+                        <div className="text-red-500 text-sm mt-1 absolute">
+                          {discountError}
+                        </div>
+                      )}
+                      {discountInfo && (
+                        <div className="text-[hsl(173,100%,25%)] text-sm absolute">
+                          تم تطبيق الخصم:{" "}
+                          {discountInfo.type === "percent"
+                            ? `${discountInfo.value}%`
+                            : `${discountInfo.value} ريال`}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                   <div className="flex items-end">
                     <button
                       type="submit"
-                      className="w-full bg-[#0c8a4d] text-white py-2 px-4 rounded-md hover:bg-[#0a6e3d] transition-colors duration-300"
+                      className="w-full bg-[hsl(173,100%,25%)] cursor-pointer  text-white py-2 px-4 rounded-md hover:bg-[hsl(173,100%,35%)] transition-colors duration-300"
                     >
                       بحث
                     </button>
@@ -251,154 +478,137 @@ const Store = () => {
               </form>
             </div>
           </div>
-        </section>
+        </motion.section>
 
         {/* Categories Section */}
-        <section className="py-8 sm:py-12">
+        <motion.section
+          initial={{ opacity: 0, y: 100, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{
+            duration: 1.5,
+            ease: [0.43, 0.13, 0.23, 0.96], // Custom easing curve for smoother motion
+            delay: 0.3, // Add a slight delay for better effect
+            opacity: { duration: 2 }, // Fade in takes longer
+            scale: { duration: 1.8 }, // Scale animation is slower
+          }}
+          className="py-8 sm:py-12"
+        >
           <div className="container mx-auto px-4">
             <div className="text-center mb-8">
-              <h2 className="text-2xl sm:text-3xl font-bold mb-3">
+              <h2 className="text-2xl sm:text-3xl text-[hsl(173,100%,25%)] font-bold mb-5 section-title relative inline-block">
                 فئات المنتجات
+                <span className="absolute bottom-[-14px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
               </h2>
-              <p className="text-gray-600">تصفح منتجاتنا حسب الفئة</p>
+              <p className="text-gray-500 section-subtitle">
+                تصفح منتجاتنا حسب الفئة
+              </p>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {categories.map((category, index) => (
-                <div
-                  key={index}
-                  className="bg-white rounded-lg shadow-md p-6 text-center hover:shadow-lg transition-shadow duration-300"
-                >
-                  <div className="mb-4">{category.icon}</div>
-                  <h3 className="text-xl font-semibold mb-2">
-                    {category.title}
-                  </h3>
-                  <p className="text-gray-600 mb-4">{category.description}</p>
-                  <a
-                    href={category.link}
-                    className="inline-block px-4 py-2 border-2 border-[#0c8a4d] text-[#0c8a4d] rounded-md hover:bg-[#0c8a4d] hover:text-white transition-colors duration-300"
-                  >
-                    عرض المنتجات
-                  </a>
+            <div className="row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {displayedCategories.map((category) => (
+                <div key={category.id} className="col-md-4 mb-4">
+                  <div className="category-card bg-white rounded-lg shadow-md p-6 text-center hover:shadow-lg transition-shadow duration-300">
+                    <div className="category-icon mb-4 flex justify-center">
+                      {category.customIcon ? (
+                        <i
+                          className={`fa ${category.customIcon} text-3xl text-[hsl(173,100%,25%)]`}
+                        ></i>
+                      ) : category.image ? (
+                        <img
+                          src={category.image}
+                          alt={category.title}
+                          className="object-cover w-12 h-12 rounded-md"
+                        />
+                      ) : iconOptions.find(
+                          (opt) => opt.value === category.icon
+                        ) ? (
+                        iconOptions.find((opt) => opt.value === category.icon)
+                          .icon
+                      ) : (
+                        <FaRegQuestionCircle className="text-3xl text-gray-300" />
+                      )}
+                    </div>
+                    <h3 className="text-xl font-semibold mb-2 text-[hsl(173,100%,25%)]">
+                      {category.title}
+                    </h3>
+                    <p className="text-gray-500 mb-4">{category.description}</p>
+                    <Link
+                      to={`/store/category/${category.id}`}
+                      className="btn btn-outline-primary mt-3 inline-block px-4 py-2 border-2 border-[hsl(173,100%,25%)] text-[hsl(173,100%,25%)] rounded-md hover:bg-[hsl(173,100%,25%)] hover:text-white transition-colors duration-300"
+                    >
+                      عرض المنتجات
+                    </Link>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
-        </section>
+        </motion.section>
 
-        {/* Featured Products Section */}
-        <section className="py-8 sm:py-12 bg-gray-100" id="ihram-clothing">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl sm:text-3xl font-bold mb-3">
-                ملابس الإحرام
-              </h2>
-              <p className="text-gray-600">
-                ملابس إحرام عالية الجودة للرجال والنساء
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {ihramProducts.map((product, index) => (
-                <ProductCard key={index} {...product} />
-              ))}
-            </div>
-
-            <div className="text-center mt-8">
-              <a
-                href="#"
-                className="inline-block px-6 py-3 border-2 border-[#0c8a4d] text-[#0c8a4d] rounded-md hover:bg-[#0c8a4d] hover:text-white transition-colors duration-300"
-              >
-                عرض المزيد من ملابس الإحرام
-              </a>
-            </div>
-          </div>
-        </section>
-
-        {/* Accessories Section */}
-        <section className="py-8 sm:py-12" id="accessories">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl sm:text-3xl font-bold mb-3">إكسسوارات</h2>
-              <p className="text-gray-600">
-                إكسسوارات وأدوات ضرورية لرحلة العمرة
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {accessoriesProducts.map((product, index) => (
-                <ProductCard key={index} {...product} />
-              ))}
-            </div>
-
-            <div className="text-center mt-8">
-              <a
-                href="#"
-                className="inline-block px-6 py-3 border-2 border-[#0c8a4d] text-[#0c8a4d] rounded-md hover:bg-[#0c8a4d] hover:text-white transition-colors duration-300"
-              >
-                عرض المزيد من الإكسسوارات
-              </a>
-            </div>
-          </div>
-        </section>
-
-        {/* Books Section */}
-        <section className="py-8 sm:py-12 bg-gray-100" id="books">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl sm:text-3xl font-bold mb-3">
-                كتب ومطبوعات
-              </h2>
-              <p className="text-gray-600">
-                كتب ومطبوعات دينية وأدعية للعمرة والحج
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {booksProducts.map((product, index) => (
-                <ProductCard key={index} {...product} />
-              ))}
-            </div>
-
-            <div className="text-center mt-8">
-              <a
-                href="#"
-                className="inline-block px-6 py-3 border-2 border-[#0c8a4d] text-[#0c8a4d] rounded-md hover:bg-[#0c8a4d] hover:text-white transition-colors duration-300"
-              >
-                عرض المزيد من الكتب والمطبوعات
-              </a>
-            </div>
-          </div>
-        </section>
-
-        {/* Newsletter Section */}
-        <section className="py-8 sm:py-12">
-          <div className="container mx-auto px-4">
-            <div className="max-w-3xl mx-auto">
-              <div className="bg-white rounded-lg shadow-lg p-8 text-center">
-                <h3 className="text-2xl font-semibold mb-4">
-                  اشترك في نشرتنا البريدية
-                </h3>
-                <p className="text-gray-600 mb-6">
-                  اشترك ليصلك كل جديد عن منتجاتنا وعروضنا الحصرية
-                </p>
-                <form className="flex flex-col sm:flex-row gap-4 justify-center">
-                  <input
-                    type="email"
-                    placeholder="البريد الإلكتروني"
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#0c8a4d] focus:border-transparent"
-                  />
-                  <button
-                    type="submit"
-                    className="px-6 py-2 bg-[#0c8a4d] text-white rounded-md hover:bg-[#0a6e3d] transition-colors duration-300"
-                  >
-                    اشترك
-                  </button>
-                </form>
+        {/* Category Products Sections */}
+        {displayedCategories.map((category) => (
+          <motion.section
+            initial={{ opacity: 0, y: 100, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{
+              duration: 1.5,
+              ease: [0.43, 0.13, 0.23, 0.96], // Custom easing curve for smoother motion
+              delay: 0.3, // Add a slight delay for better effect
+              opacity: { duration: 2 }, // Fade in takes longer
+              scale: { duration: 1.8 }, // Scale animation is slower
+            }}
+            key={category.id}
+            className="py-10 bg-gray-50 border-b border-gray-200"
+            id={category.link?.replace("#", "")}
+          >
+            <div className="container mx-auto px-4">
+              <div className="text-center mb-8">
+                <h2 className="text-2xl text-[hsl(173,100%,25%)] sm:text-3xl font-bold mb-5 section-title relative inline-block">
+                  {category.title}
+                  <span className="absolute bottom-[-14px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
+                </h2>
+                {category.sectionSubtitle && (
+                  <p className="text-gray-500 section-subtitle">
+                    {category.sectionSubtitle}
+                  </p>
+                )}
               </div>
+              <div className="row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {getCategoryProducts(category).length > 0 ? (
+                  getCategoryProducts(category)
+                    .slice(0, 3)
+                    .map((product) => (
+                      <div key={product.id} className="col-md-4 mb-4">
+                        <ProductCard
+                          image={product.image}
+                          title={product.title}
+                          description={product.description}
+                          price={product.price}
+                          originalPrice={product.originalPrice}
+                          rating={product.rating}
+                          badge={product.badge}
+                          badgeType={product.badgeType}
+                        />
+                      </div>
+                    ))
+                ) : (
+                  <div className="col-span-3 text-center text-gray-400">
+                    لا توجد منتجات بعد
+                  </div>
+                )}
+              </div>
+              {getCategoryProducts(category).length > 3 && (
+                <div className="text-center mt-6">
+                  <Link
+                    to={`/store/category/${category.id}`}
+                    className="btn btn-outline-primary inline-block px-6 py-2 border-2 border-[hsl(173,100%,25%)] text-[hsl(173,100%,25%)] rounded-md hover:bg-[hsl(173,100%,25%)] hover:text-white transition-colors duration-300"
+                  >
+                    عرض المزيد من {category.title}
+                  </Link>
+                </div>
+              )}
             </div>
-          </div>
-        </section>
+          </motion.section>
+        ))}
       </main>
       <Footer />
     </>

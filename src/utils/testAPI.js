@@ -1,97 +1,131 @@
-// 🔥 اختبار سريع لـ RapidAPI - Booking.com
+import { db } from "../firebase/config";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+} from "firebase/firestore";
 
-// هذا مثال لاختبار API خارج React (يمكن تشغيله في Console)
-
-const testBookingAPI = async () => {
-  // استبدل هذا بمفتاحك الحقيقي
-  const rapidApiKey = 'YOUR_RAPIDAPI_KEY_HERE';
-  
-  if (rapidApiKey === 'YOUR_RAPIDAPI_KEY_HERE') {
-    console.log('❌ يرجى إضافة مفتاح API الحقيقي');
-    return;
-  }
-
-  const searchParams = new URLSearchParams({
-    query: 'Mecca, Saudi Arabia',
-    checkin_date: '2025-07-01',
-    checkout_date: '2025-07-05',
-    adults_number: '2',
-    room_number: '1',
-    locale: 'ar',
-    currency: 'SAR'
-  });
+export const testFirebaseConnection = async () => {
+  console.log("🧪 Testing Firebase/Firestore Connection...");
 
   try {
-    console.log('🔍 جاري البحث عن فنادق في مكة...');
-    
-    const response = await fetch(
-      `https://booking-com.p.rapidapi.com/v1/hotels/search?${searchParams}`,
-      {
-        method: 'GET',
-        headers: {
-          'X-RapidAPI-Key': rapidApiKey,
-          'X-RapidAPI-Host': 'booking-com.p.rapidapi.com'
-        }
-      }
-    );
+    // Test 1: Basic Firestore read
+    console.log("📖 Testing Firestore read...");
+    const testCollection = collection(db, "testConnection");
+    const querySnapshot = await getDocs(testCollection);
+    console.log("✅ Firestore read successful");
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+    // Test 2: Create a test document
+    console.log("📝 Testing Firestore write...");
+    const testDoc = {
+      timestamp: new Date().toISOString(),
+      message: "Firebase connection test",
+      testId: Date.now(),
+    };
+
+    const docRef = await addDoc(testCollection, testDoc);
+    console.log("✅ Firestore write successful, document ID:", docRef.id);
+
+    // Test 3: Read the test document
+    console.log("🔍 Testing document retrieval...");
+    const retrievedDoc = await getDoc(doc(db, "testConnection", docRef.id));
+    if (retrievedDoc.exists()) {
+      console.log("✅ Document retrieval successful:", retrievedDoc.data());
+    } else {
+      console.log("❌ Document not found");
     }
 
-    const data = await response.json();
-    
-    console.log('✅ نجح الاتصال!');
-    console.log(`📊 تم العثور على ${data.result?.length || 0} فندق`);
-    
-    if (data.result && data.result.length > 0) {
-      console.log('🏨 أول 3 فنادق:');
-      data.result.slice(0, 3).forEach((hotel, index) => {
-        console.log(`${index + 1}. ${hotel.hotel_name}`);
-        console.log(`   💰 السعر: ${hotel.min_total_price} ${hotel.currency}`);
-        console.log(`   ⭐ التقييم: ${hotel.review_score}/10`);
-        console.log('   ---');
-      });
+    // Test 4: Update the document
+    console.log("✏️ Testing document update...");
+    await setDoc(doc(db, "testConnection", docRef.id), {
+      ...testDoc,
+      updated: true,
+      updateTime: new Date().toISOString(),
+    });
+    console.log("✅ Document update successful");
+
+    // Test 5: Delete the test document
+    console.log("🗑️ Testing document deletion...");
+    await deleteDoc(doc(db, "testConnection", docRef.id));
+    console.log("✅ Document deletion successful");
+
+    // Test 6: Test specific collections used in the app
+    console.log("🏢 Testing app-specific collections...");
+
+    // Test visas collection
+    try {
+      const visasSnapshot = await getDocs(collection(db, "visas"));
+      console.log(
+        "✅ Visas collection accessible, documents:",
+        visasSnapshot.size
+      );
+    } catch (error) {
+      console.log("❌ Visas collection error:", error.message);
     }
-    
-    return data;
-    
+
+    // Test visaFormFields collection
+    try {
+      const visaFieldsSnapshot = await getDocs(
+        collection(db, "visaFormFields")
+      );
+      console.log(
+        "✅ VisaFormFields collection accessible, documents:",
+        visaFieldsSnapshot.size
+      );
+    } catch (error) {
+      console.log("❌ VisaFormFields collection error:", error.message);
+    }
+
+    // Test visaAdminValues collection
+    try {
+      const visaAdminSnapshot = await getDocs(
+        collection(db, "visaAdminValues")
+      );
+      console.log(
+        "✅ VisaAdminValues collection accessible, documents:",
+        visaAdminSnapshot.size
+      );
+    } catch (error) {
+      console.log("❌ VisaAdminValues collection error:", error.message);
+    }
+
+    console.log("🎉 All Firebase/Firestore tests completed successfully!");
+    return {
+      success: true,
+      message: "Firebase connection is working properly",
+    };
   } catch (error) {
-    console.error('❌ خطأ في الاتصال:', error.message);
-    
-    if (error.message.includes('401')) {
-      console.log('🔑 تحقق من مفتاح API - قد يكون خاطئ');
-    } else if (error.message.includes('429')) {
-      console.log('⏳ تجاوزت حد الطلبات - انتظر قليلاً');
-    } else if (error.message.includes('403')) {
-      console.log('🚫 مفتاح API غير مفعل أو منتهي الصلاحية');
-    }
-    
-    return null;
+    console.error("❌ Firebase test failed:", error);
+    return { success: false, error: error.message };
   }
 };
 
-// لتشغيل الاختبار:
-// testBookingAPI();
+// Test function that can be called from browser console
+window.testFirebase = testFirebaseConnection;
 
-export default testBookingAPI;
+// Test visaAdminValues access specifically
+export const testVisaAdminValues = async () => {
+  console.log("🧪 Testing visaAdminValues access...");
 
-/*
-🔥 كيفية الاستخدام:
+  try {
+    const { getAdminFieldValues } = await import(
+      "../services/adminFieldValuesApi.js"
+    );
 
-1. احصل على مفتاح RapidAPI:
-   - اذهب إلى: https://rapidapi.com/DataCrawler/api/booking-com15
-   - سجل مجاناً
-   - اشترك في Free Plan
-   - انسخ X-RapidAPI-Key
+    console.log("📖 Testing visaAdminValues read...");
+    const values = await getAdminFieldValues("visa");
+    console.log("✅ visaAdminValues read successful:", values);
 
-2. استبدل YOUR_RAPIDAPI_KEY_HERE بمفتاحك
+    return { success: true, values };
+  } catch (error) {
+    console.error("❌ visaAdminValues test failed:", error);
+    return { success: false, error: error.message };
+  }
+};
 
-3. افتح Console في المتصفح واكتب:
-   testBookingAPI()
-
-4. إذا نجح، ستحصل على قائمة بالفنادق!
-
-✅ إذا رأيت "نجح الاتصال!" فالـ API يعمل
-❌ إذا رأيت خطأ، راجع التعليمات أعلاه
-*/
+// Test function that can be called from browser console
+window.testVisaAdminValues = testVisaAdminValues;

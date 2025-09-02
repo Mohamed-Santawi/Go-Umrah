@@ -1,10 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
 import kaabaImage from "../assets/kaaba.jpg";
 import logoImage from "../assets/logoNew.png";
+import logoImage2 from "../assets/logo-New.png";
+import newLogo from "../assets/logoNew.jpg";
 import backgroundAudio from "../assets/sound.mp3";
 import { VscUnmute } from "react-icons/vsc";
 import { VscMute } from "react-icons/vsc";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+
+const fadeInVariants = {
+  hidden: { opacity: 0, y: 40 },
+  visible: { opacity: 1, y: 0, transition: { duration: 1 } },
+};
+
+const buttonVariants = {
+  hidden: { opacity: 0, y: 40 },
+  visible: { opacity: 1, y: 0, transition: { duration: 1.2, delay: 0.5 } },
+  hover: { scale: 1.05, backgroundColor: "hsl(173,100%,30%)" },
+  tap: { scale: 0.98 },
+};
 
 const Intro = () => {
   const particlesRef = useRef(null);
@@ -99,26 +114,41 @@ const Intro = () => {
       <div ref={particlesRef} className="absolute inset-0 z-0"></div>
 
       {/* Content Container */}
-      <div className="relative z-10 h-full flex flex-col items-center justify-center text-center p-4">
-        <div className="logo-container mb-8 fade-in-up-delay-2000">
+      <motion.div
+        className="relative z-10 h-full flex flex-col items-center justify-center text-center p-4"
+        variants={fadeInVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div className="logo-container mb-1" variants={fadeInVariants}>
           <img
-            src={logoImage}
+            src={logoImage2}
             alt="جو عمرة"
-            className="logo w-32 h-32 object-contain"
+            className="logo w-40 h-40 object-contain"
           />
-        </div>
-        <h1 className="text-4xl md:text-6xl font-bold mb-4 fade-in-up-delay-2500 text-white">
+        </motion.div>
+        <motion.h1
+          className="text-4xl md:text-6xl font-bold mb-4 text-white"
+          variants={fadeInVariants}
+        >
           منصة جو عمرة
-        </h1>
-        <p className="text-lg md:text-xl mb-8 fade-in-up-delay-3000 text-white">
+        </motion.h1>
+        <motion.p
+          className="text-lg md:text-xl mb-8 text-white"
+          variants={fadeInVariants}
+        >
           خدمتكم... شرف وأجر
-        </p>
-        <button
+        </motion.p>
+        <motion.button
           onClick={handleClick}
-          className="enter-btn px-8 py-3 border border-transparent text-base font-medium rounded-3xl bg-green-700 text-white cursor-pointer hover:bg-green-800 md:py-4 md:text-lg md:px-10 fade-in-up-delay-3500"
+          className="enter-btn px-8 py-3 border border-transparent text-base font-medium rounded-3xl text-white cursor-pointer md:py-4 md:text-lg md:px-10"
+          style={{ backgroundColor: "hsl(173,100%,25%)" }}
+          variants={buttonVariants}
+          whileHover="hover"
+          whileTap="tap"
         >
           استكشف خدماتنا
-        </button>
+        </motion.button>
 
         {/* Audio Control Button */}
         <button
@@ -127,7 +157,7 @@ const Intro = () => {
         >
           {isAudioPlaying ? <VscUnmute /> : <VscMute />}
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 };

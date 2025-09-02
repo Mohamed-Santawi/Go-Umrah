@@ -184,13 +184,13 @@ const AdminProductForm = ({ onClose, onSave, initialData, mode = "add" }) => {
           />
         )}
         <div>
-          <div className="text-lg font-bold text-[#0c8a4d]">
+          <div className="text-lg font-bold text-[hsl(173,100%,25%)]">
             {product.name || "اسم المنتج"}
           </div>
           <div className="text-gray-600">
             {product.description || "وصف المنتج..."}
           </div>
-          <div className="text-[#0c8a4d] font-bold mt-2">
+          <div className="text-[hsl(173,100%,25%)] font-bold mt-2">
             {product.price ? `${product.price} ريال` : "السعر"}
           </div>
         </div>
@@ -436,7 +436,7 @@ const AdminProductForm = ({ onClose, onSave, initialData, mode = "add" }) => {
           ))}
           <button
             type="button"
-            className="bg-[#0c8a4d] text-white px-4 py-2 rounded hover:bg-green-800"
+            className="bg-[hsl(173,100%,25%)] text-white px-4 py-2 rounded hover:bg-[hsl(173,100%,20%)]"
             onClick={addOption}
           >
             إضافة خيار
@@ -456,7 +456,7 @@ const AdminProductForm = ({ onClose, onSave, initialData, mode = "add" }) => {
         </button>
         <button
           type="submit"
-          className="px-6 py-2 rounded bg-[#0c8a4d] text-white hover:bg-green-800"
+          className="px-6 py-2 rounded bg-[hsl(173,100%,25%)] text-white hover:bg-[hsl(173,100%,20%)]"
         >
           {mode === "add" ? "حفظ المنتج" : "تحديث المنتج"}
         </button>

@@ -1,12 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { Link } from "react-router-dom";
-import visa1 from "../assets/visas/visa1.jpg"
-import visa2 from "../assets/visas/visa2.jpg"
-import visa3 from "../assets/visas/visa3.jpg"
-import visa4 from "../assets/visas/visa4.jpg"
-import kaabaImage from "../assets/kaaba.jpg";
 import {
   FaBolt,
   FaCheckCircle,
@@ -21,36 +16,41 @@ import {
   FaFileMedical,
   FaInfoCircle,
 } from "react-icons/fa";
+import ScrollFadeSection, {
+  ScrollFadeItem,
+} from "../components/ScrollFadeSection";
 import Hero from "../components/Hero";
+import { db } from "../firebase/config";
+import { collection, getDocs } from "firebase/firestore";
+import AdminVisaFormFields from "./AdminVisaFormFields"; // If you have a form component, import it or implement the form logic here
+import VisaApplicationForm from "../components/VisaApplicationForm";
 
 const Visas = () => {
-  const visaTypes = [
-    {
-      id: 1,
-      title: "تأشيرة العمرة الإلكترونية",
-      description:
-        "تأشيرة إلكترونية لأداء مناسك العمرة في المملكة العربية السعودية",
-      image: visa1,
-      detailsLink: "/visa-umrah",
-      applyLink: "/visa-umrah-apply",
-    },
-    {
-      id: 2,
-      title: "تأشيرة الترانزيت",
-      description: "تأشيرة للمسافرين العابرين عبر المملكة العربية السعودية",
-      image: visa2,
-      detailsLink: "/visa-transit",
-      applyLink: "/visa-transit-apply",
-    },
-    {
-      id: 3,
-      title: "تأشيرة السياحة",
-      description: "تأشيرة للسياحة والزيارة في المملكة العربية السعودية",
-      image: visa3,
-      detailsLink: "/visa-tourism",
-      applyLink: "/visa-tourism-apply",
-    },
-  ];
+  const [visaTypes, setVisaTypes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [selectedVisaTitle, setSelectedVisaTitle] = useState("");
+
+  useEffect(() => {
+    const fetchVisas = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const querySnapshot = await getDocs(collection(db, "visas"));
+        const visasData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setVisaTypes(visasData.sort((a, b) => (a.order || 0) - (b.order || 0)));
+      } catch (error) {
+        setError("فشل في تحميل أنواع التأشيرات.");
+        console.error(error);
+      }
+      setLoading(false);
+    };
+    fetchVisas();
+  }, []);
 
   const features = [
     {
@@ -111,166 +111,189 @@ const Visas = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      <Hero
-        title="تأشيرات جو عمرة "
-        description="استخراج التأشيرات في اسرع وقت ممكن"
-        image={kaabaImage}
-        isLink={true}
-        linkText="تقدم بطلب التأشيرة الآن"
-        linkURL={"/visa-apply"}
-      />
-
-
+      {/* Hero removed */}
       {/* Visa Types Section */}
       <section className="py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">
-              أنواع التأشيرات
-            </h2>
-            <p className="text-xl text-gray-600">
-              نقدم لكم خدمات استخراج مختلف أنواع التأشيرات
-            </p>
-          </div>
+          <ScrollFadeSection>
+            <div className="text-center mt-12 mb-12">
+              <h2 className="text-4xl font-bold text-[hsl(173,100%,25%)] relative mb-4">
+                أنواع التأشيرات
+                <span className="absolute bottom-[-12px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
+              </h2>
+              <p className="text-xl text-gray-500">
+                نقدم لكم خدمات استخراج مختلف أنواع التأشيرات
+              </p>
+            </div>
+          </ScrollFadeSection>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {visaTypes.map((visa) => (
-              <div
-                key={visa.id}
-                className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300"
-              >
-                <img
-                  src={visa.image}
-                  alt={visa.title}
-                  className="w-full h-48 object-cover"
-                />
-                <div className="p-6">
-                  <h3 className="text-xl font-semibold text-gray-900 mb-3">
-                    {visa.title}
-                  </h3>
-                  <p className="text-gray-600 mb-4">{visa.description}</p>
-                  <div className="flex justify-between items-center">
-                    <Link
-                      to={visa.detailsLink}
-                      className="text-[#0c8a4d] hover:text-[#0a6e3d] font-semibold"
-                    >
-                      المزيد من التفاصيل
-                    </Link>
-                    <Link
-                      to={visa.applyLink}
-                      className="bg-[#0c8a4d] text-white px-4 py-2 rounded-lg hover:bg-[#0a6e3d] transition-colors duration-300"
-                    >
-                      طلب التأشيرة
-                    </Link>
-                  </div>
-                </div>
+          {loading ? (
+            <div className="text-center text-gray-500">جاري التحميل...</div>
+          ) : error ? (
+            <div className="text-center text-red-600">{error}</div>
+          ) : visaTypes.length === 0 ? (
+            <div className="text-center text-gray-500">
+              لا توجد أنواع تأشيرات متاحة حالياً.
+            </div>
+          ) : (
+            <ScrollFadeSection staggerChildren delay={0.2}>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {visaTypes.map((visa, index) => (
+                  <ScrollFadeItem key={visa.id} delay={index * 0.1}>
+                    <div className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300 h-full">
+                      <img
+                        src={
+                          visa.imageUrl || "https://via.placeholder.com/400x200"
+                        }
+                        alt={visa.title}
+                        className="w-full h-48 object-cover"
+                      />
+                      <div className="p-6">
+                        <h3 className="text-xl font-semibold text-gray-900 mb-3">
+                          {visa.title}
+                        </h3>
+                        <p className="text-gray-600 mb-4">{visa.description}</p>
+                        <div className="flex justify-between items-center">
+                          {visa.detailsLink && (
+                            <Link
+                              to={visa.detailsLink}
+                              className="text-[hsl(173,100%,25%)] hover:text-[hsl(173,100%,20%)] font-semibold"
+                            >
+                              المزيد من التفاصيل
+                            </Link>
+                          )}
+                          <button
+                            className="inline-block cursor-pointer bg-[hsl(173,100%,25%)] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[hsl(173,100%,35%)] transition-colors duration-300"
+                            onClick={() => {
+                              setSelectedVisaTitle(visa.title);
+                              setShowFormModal(true);
+                            }}
+                          >
+                            تقديم طلب {visa.title}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </ScrollFadeItem>
+                ))}
               </div>
-            ))}
-          </div>
+            </ScrollFadeSection>
+          )}
         </div>
+        {/* Remove the old bottom button */}
       </section>
 
       {/* Features Section */}
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">
-              لماذا تختار خدمات تأشيرات جو عمرة؟
-            </h2>
-            <p className="text-xl text-gray-600">
-              نقدم لكم خدمات متميزة لاستخراج التأشيرات
-            </p>
-          </div>
+          <ScrollFadeSection>
+            <div className="text-center mb-12">
+              <h2 className="text-3xl font-bold text-[hsl(173,100%,25%)] mb-4">
+                لماذا تختار خدمات تأشيرات جو عمرة؟
+              </h2>
+              <p className="text-xl text-gray-500">
+                نقدم لكم خدمات متميزة لاستخراج التأشيرات
+              </p>
+            </div>
+          </ScrollFadeSection>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {features.map((feature, index) => (
-              <div
-                key={index}
-                className="text-center p-6 bg-gray-50 rounded-lg hover:shadow-lg transition-shadow duration-300"
-              >
-                <div className="text-[#0c8a4d] mb-4 flex justify-center">
-                  {feature.icon}
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                  {feature.title}
-                </h3>
-                <p className="text-gray-600">{feature.description}</p>
-              </div>
-            ))}
-          </div>
+          <ScrollFadeSection staggerChildren delay={0.3}>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {features.map((feature, index) => (
+                <ScrollFadeItem key={index} delay={index * 0.1}>
+                  <div className="text-center p-6 bg-gray-50 rounded-lg hover:shadow-lg transition-shadow duration-300 h-full">
+                    <div className="text-[hsl(173,100%,25%)] mb-4 flex justify-center">
+                      {feature.icon}
+                    </div>
+                    <h3 className="text-xl font-semibold text-[hsl(173,100%,25%)] mb-2">
+                      {feature.title}
+                    </h3>
+                    <p className="text-gray-500">{feature.description}</p>
+                  </div>
+                </ScrollFadeItem>
+              ))}
+            </div>
+          </ScrollFadeSection>
         </div>
       </section>
 
       {/* Requirements Section */}
       <section className="py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">
-              متطلبات التأشيرة
-            </h2>
-            <p className="text-xl text-gray-600">
-              المستندات المطلوبة للحصول على التأشيرة
-            </p>
-          </div>
+          <ScrollFadeSection>
+            <div className="text-center mb-12">
+              <h2 className="text-3xl font-bold text-[hsl(173,100%,25%)] mb-4">
+                متطلبات التأشيرة
+              </h2>
+              <p className="text-xl text-gray-500">
+                المستندات المطلوبة للحصول على التأشيرة
+              </p>
+            </div>
+          </ScrollFadeSection>
 
-          <div className="max-w-3xl mx-auto">
-            <div className="bg-white rounded-lg shadow-lg p-8">
-              <h4 className="text-xl font-semibold text-gray-900 mb-6">
-                المستندات الأساسية المطلوبة:
-              </h4>
-              <ul className="space-y-4">
-                {requirements.map((req, index) => (
-                  <li key={index} className="flex items-center text-gray-700">
-                    <span className="text-[#0c8a4d] ml-3">{req.icon}</span>
-                    {req.text}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 p-4 bg-blue-50 rounded-lg flex items-start">
-                <FaInfoCircle className="text-blue-500 mt-1 ml-2" />
-                <p className="text-blue-700">
-                  قد تختلف المتطلبات حسب نوع التأشيرة وجنسية المتقدم. يرجى
-                  مراجعة صفحة التفاصيل الخاصة بكل نوع من أنواع التأشيرات.
-                </p>
+          <ScrollFadeSection delay={0.3}>
+            <div className="max-w-3xl mx-auto">
+              <div className="bg-white rounded-lg shadow-lg p-8">
+                <ScrollFadeSection delay={0.1}>
+                  <h4 className="text-xl font-semibold text-[hsl(173,100%,25%)] mb-6">
+                    المستندات الأساسية المطلوبة:
+                  </h4>
+                </ScrollFadeSection>
+
+                <ScrollFadeSection staggerChildren delay={0.4}>
+                  <ul className="space-y-4">
+                    {requirements.map((req, index) => (
+                      <ScrollFadeItem key={index} delay={index * 0.1}>
+                        <li className="flex items-center text-gray-700">
+                          <span className="text-[hsl(173,100%,25%)] ml-3">
+                            {req.icon}
+                          </span>
+                          {req.text}
+                        </li>
+                      </ScrollFadeItem>
+                    ))}
+                  </ul>
+                </ScrollFadeSection>
+
+                <ScrollFadeSection delay={0.6}>
+                  <div className="mt-6 p-4 bg-blue-50 rounded-lg flex items-start">
+                    <FaInfoCircle className="text-blue-500 mt-1 ml-2" />
+                    <p className="text-blue-700">
+                      قد تختلف المتطلبات حسب نوع التأشيرة وجنسية المتقدم. يرجى
+                      مراجعة صفحة التفاصيل الخاصة بكل نوع من أنواع التأشيرات.
+                    </p>
+                  </div>
+                </ScrollFadeSection>
               </div>
             </div>
-          </div>
+          </ScrollFadeSection>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-16 bg-[#0c8a4d]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center">
-            <h3 className="text-3xl font-bold text-white mb-4">
-              احصل على تأشيرتك الآن بكل سهولة
-            </h3>
-            <p className="text-xl text-white mb-8">
-              نقدم لكم خدمة استخراج التأشيرات بأسرع وقت وأقل تكلفة
-            </p>
-            <div className="flex flex-wrap justify-center gap-4">
-              <Link
-                to="/visa-umrah-apply"
-                className="bg-white text-[#0c8a4d] px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-300"
+      {/* Modal for Visa Application Form */}
+      {showFormModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto relative">
+            <div className="p-6 border-b flex justify-between items-center">
+              <h2 className="text-2xl font-bold text-[hsl(173,100%,25%)]">
+                طلب {selectedVisaTitle}
+              </h2>
+              <button
+                className="text-gray-500 hover:text-gray-700 text-2xl cursor-pointer"
+                onClick={() => setShowFormModal(false)}
               >
-                تأشيرة العمرة
-              </Link>
-              <Link
-                to="/visa-transit-apply"
-                className="bg-white text-[#0c8a4d] px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-300"
-              >
-                تأشيرة الترانزيت
-              </Link>
-              <Link
-                to="/visa-tourism-apply"
-                className="bg-white text-[#0c8a4d] px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-300"
-              >
-                تأشيرة السياحة
-              </Link>
+                ×
+              </button>
+            </div>
+            <div className="p-6">
+              <VisaApplicationForm
+                visaTitle={selectedVisaTitle}
+                onClose={() => setShowFormModal(false)}
+              />
             </div>
           </div>
         </div>
-      </section>
+      )}
 
       <Footer />
     </div>
