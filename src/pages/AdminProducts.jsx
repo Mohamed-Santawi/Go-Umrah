@@ -31,7 +31,7 @@ const AdminProducts = () => {
       }));
       setTripCategories(categoriesData);
     } catch (err) {
-      console.error("Error fetching categories:", err);
+
     }
   };
 
@@ -85,7 +85,7 @@ const AdminProducts = () => {
       setProducts(productsData);
     } catch (err) {
       setError("فشل في تحميل المنتجات.");
-      console.error(err);
+
     }
     setLoading(false);
   };
@@ -139,11 +139,7 @@ const AdminProducts = () => {
             try {
               await deleteObject(ref(storage, img.ref));
             } catch (storageError) {
-              console.error(
-                "Could not delete image from storage, but proceeding with Firestore delete.",
-                img.ref,
-                storageError
-              );
+
             }
           }
         }
@@ -180,7 +176,9 @@ const AdminProducts = () => {
         </div>
       )}
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">المنتجات</h1>
+        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">
+          المنتجات
+        </h1>
         <button
           className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded-md cursor-pointer hover:bg-[hsl(173,100%,20%)] transition-colors"
           onClick={handleAdd}
@@ -207,7 +205,7 @@ const AdminProducts = () => {
                     <th className="px-2 py-3 font-semibold w-20">صورة</th>
                     <th className="px-2 py-3 font-semibold w-40">اسم المنتج</th>
                     <th className="px-2 py-3 font-semibold w-32">السعر</th>
-                    <th className="px-2 py-3 font-semibold w-40">نوع الرحلة</th>
+                    <th className="px-2 py-3 font-semibold w-40">الفئة</th>
                     <th className="px-2 py-3 font-semibold w-32">الشارة</th>
                     <th className="px-2 py-3 font-semibold w-32">إجراءات</th>
                   </tr>
@@ -229,11 +227,15 @@ const AdminProducts = () => {
                       <td className="px-2 py-3">{product.price} ريال</td>
                       <td className="px-2 py-3">
                         <span
-                          className={`px-2 py-1 text-xs rounded-full ${getTripTypeClasses(
-                            product.tripType
-                          )}`}
+                          className={`px-2 py-1 text-xs rounded-full ${
+                            product.category === "domestic"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-blue-100 text-blue-700"
+                          }`}
                         >
-                          {getTripTypeDisplayName(product.tripType)}
+                          {product.category === "domestic"
+                            ? "عمرة الداخل"
+                            : "عمرة الخارج"}
                         </span>
                       </td>
                       <td className="px-2 py-3">
@@ -293,11 +295,15 @@ const AdminProducts = () => {
                       {product.price} ريال
                     </p>
                     <span
-                      className={`inline-block mt-2 px-3 py-1 text-xs rounded-full ${getTripTypeClasses(
-                        product.tripType
-                      )}`}
+                      className={`inline-block mt-2 px-3 py-1 text-xs rounded-full ${
+                        product.category === "domestic"
+                          ? "bg-green-100 text-green-700"
+                          : "bg-blue-100 text-blue-700"
+                      }`}
                     >
-                      {getTripTypeDisplayName(product.tripType)}
+                      {product.category === "domestic"
+                        ? "عمرة الداخل"
+                        : "عمرة الخارج"}
                     </span>
                     {product.showBadge && product.badge && (
                       <span className="inline-block mt-1 mr-2 bg-red-500 text-white px-2 py-1 text-xs rounded-full">

@@ -48,13 +48,9 @@ export async function searchHotels({ location, checkIn, checkOut, guests }) {
     return { hotels, source: "Hotels.com RapidAPI" };
   } catch (err) {
     if (err.response) {
-      console.error(
-        "[ERROR] RapidAPI hotel search error:",
-        err.response.status,
-        err.response.data
-      );
+
     } else {
-      console.error("[ERROR] RapidAPI hotel search error:", err.message);
+
     }
     throw err;
   }

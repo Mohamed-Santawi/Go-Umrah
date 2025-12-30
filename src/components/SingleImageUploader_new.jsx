@@ -63,7 +63,6 @@ const SingleImageUploader = ({
 
       setUploadSuccess(true);
     } catch (err) {
-      console.error("Upload error:", err);
       setError("فشل رفع الصورة. حاول مرة أخرى.");
       setUploadSuccess(false);
     } finally {
@@ -81,7 +80,6 @@ const SingleImageUploader = ({
           await deleteObject(storageRef);
         }
       } catch (err) {
-        console.error("Error deleting image:", err);
       }
     }
     onImageUpload("");

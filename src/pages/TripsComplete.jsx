@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import TripProductGrid from "../components/TripProductGrid";
 import completeTripHero from "../assets/islamic/complete_trip.jpg";
 import { Link } from "react-router-dom";
@@ -16,8 +16,9 @@ const TripsComplete = () => (
       heroImage={completeTripHero}
       tripType="complete"
     />
-    <Footer />
+    
   </>
 );
 
 export default TripsComplete;
+

@@ -26,7 +26,6 @@ const AdminOrderForm = ({ category, orderData, onSave, onCancel }) => {
         setAdminValues(orderData.adminFormData);
       }
     } catch (error) {
-      console.error("Error loading admin fields:", error);
     } finally {
       setLoading(false);
     }
@@ -47,7 +46,6 @@ const AdminOrderForm = ({ category, orderData, onSave, onCancel }) => {
         adminFieldsUpdatedAt: new Date().toISOString(),
       });
     } catch (error) {
-      console.error("Error saving admin data:", error);
     } finally {
       setSaving(false);
     }

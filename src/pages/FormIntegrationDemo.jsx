@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import TripBookingForm from "../components/TripBookingForm";
 import HotelBookingForm from "../components/HotelBookingForm";
 import AttractionBookingForm from "../components/AttractionBookingForm";
@@ -60,12 +60,10 @@ const FormIntegrationDemo = () => {
   };
 
   const handleBookingSubmit = (data) => {
-    console.log("Booking submitted:", data);
     alert("تم إرسال الطلب بنجاح!");
   };
 
   const handleAdminSave = (data) => {
-    console.log("Admin data saved:", data);
     alert("تم حفظ بيانات المدير بنجاح!");
     setShowAdminForm(false);
   };
@@ -238,9 +236,10 @@ const FormIntegrationDemo = () => {
           </div>
         </div>
       </main>
-      <Footer />
+      
     </>
   );
 };
 
 export default FormIntegrationDemo;
+

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "../firebase/config";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
 import {
   collection,
   getDocs,
@@ -9,10 +10,14 @@ import {
   doc,
   addDoc,
   updateDoc,
+  getDoc,
 } from "firebase/firestore";
 import AdminLayout from "../components/AdminLayout";
-
-const ADMIN_EMAIL = "taw3iaaa@gmail.com";
+import ImageUploader from "../components/ImageUploader";
+import {
+  getAdminFieldValues,
+  saveAdminFieldValues,
+} from "../services/adminFieldValuesApi";
 
 const fieldTypes = [
   { value: "text", label: "نص" },
@@ -23,10 +28,14 @@ const fieldTypes = [
   { value: "image", label: "صورة" },
   { value: "file", label: "ملف" },
   { value: "textarea", label: "نص طويل" },
+  { value: "price", label: "السعر" },
+  { value: "info", label: "معلومة عرضية" },
 ];
 
 const AdminVisaFormFields = () => {
   const [fields, setFields] = useState([]);
+  const [visas, setVisas] = useState([]);
+  const [selectedVisaId, setSelectedVisaId] = useState("all"); // "all" means show all fields
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
@@ -34,6 +43,7 @@ const AdminVisaFormFields = () => {
   const [editingField, setEditingField] = useState(null);
   const [toast, setToast] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Form state
   const [formData, setFormData] = useState({
@@ -42,17 +52,51 @@ const AdminVisaFormFields = () => {
     placeholder: "",
     required: false,
     order: 1,
+    defaultValue: "", // For price and info fields
+    visaId: "", // Associate field with a specific visa
   });
 
-  // Auth check
+  // Auth check with permissions
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (!user || user.email !== ADMIN_EMAIL) {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
         navigate("/admin/login");
+        return;
       }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch data
+      fetchVisas();
+      fetchFields();
     });
     return () => unsubscribe();
-  }, [navigate]);
+  }, [navigate, location.pathname]);
+
+  // Fetch visas
+  const fetchVisas = async () => {
+    try {
+      const querySnapshot = await getDocs(collection(db, "visas"));
+      const visasData = querySnapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+      setVisas(visasData.sort((a, b) => (a.order || 0) - (b.order || 0)));
+    } catch (err) {
+      console.error("Error fetching visas:", err);
+    }
+  };
 
   // Fetch fields
   const fetchFields = async () => {
@@ -82,7 +126,6 @@ const AdminVisaFormFields = () => {
       }
     } catch (err) {
       setError("فشل في تحميل حقول النموذج.");
-      console.error(err);
     }
     setLoading(false);
   };
@@ -124,17 +167,18 @@ const AdminVisaFormFields = () => {
       for (const field of defaultFields) {
         await addDoc(collection(db, "visaFormFields"), {
           ...field,
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
         });
       }
     } catch (err) {
-      console.error("Error initializing default fields:", err);
+
       throw err;
     }
   };
 
   useEffect(() => {
+    fetchVisas();
     fetchFields();
   }, []);
 
@@ -162,6 +206,8 @@ const AdminVisaFormFields = () => {
       placeholder: "",
       required: false,
       order: 1,
+      defaultValue: "",
+      visaId: selectedVisaId !== "all" ? selectedVisaId : "",
     });
     setEditingField(null);
   };
@@ -179,6 +225,8 @@ const AdminVisaFormFields = () => {
       placeholder: field.placeholder || "",
       required: field.required || false,
       order: field.order || 1,
+      defaultValue: field.defaultValue || "",
+      visaId: field.visaId || "",
     });
     setEditingField(field);
     setShowForm(true);
@@ -199,24 +247,87 @@ const AdminVisaFormFields = () => {
         placeholder: formData.placeholder.trim(),
         required: formData.required,
         order: parseInt(formData.order),
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
+        visaId: formData.visaId || null, // Associate field with visa (null means applies to all visas)
       };
+
+      // Add defaultValue for price and info fields
+      if (formData.type === "price" || formData.type === "info") {
+        fieldData.defaultValue = formData.defaultValue || "";
+      }
+
+      let fieldId;
       if (editingField) {
-        await updateDoc(doc(db, "visaFormFields", editingField.id), fieldData);
+        fieldId = editingField.id;
+        await updateDoc(doc(db, "visaFormFields", fieldId), fieldData);
         setToast("تم تحديث الحقل بنجاح!");
       } else {
-        await addDoc(collection(db, "visaFormFields"), {
+        const docRef = await addDoc(collection(db, "visaFormFields"), {
           ...fieldData,
-          createdAt: new Date(),
+          createdAt: new Date().toISOString(),
         });
+        fieldId = docRef.id;
         setToast("تم إنشاء الحقل بنجاح!");
       }
+
+      // If this is a price or info field with a value, save it to admin field values for all visa types
+      if ((formData.type === "price" || formData.type === "info") && formData.defaultValue) {
+        try {
+          // Get all visa types
+          const visasSnapshot = await getDocs(collection(db, "visas"));
+          const visaTypes = visasSnapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }));
+
+          // Get current admin field values
+          const currentValues = await getAdminFieldValues("visa");
+
+          // Update or create value entries for each visa type
+          for (const visa of visaTypes) {
+            const visaType = visa.title;
+            const fieldLabel = formData.label.trim();
+
+            // Find existing value entry for this visa type and field
+            const existingEntryIndex = currentValues.findIndex(
+              (entry) => entry.visaType === visaType
+            );
+
+            if (existingEntryIndex >= 0) {
+              // Update existing entry
+              if (!currentValues[existingEntryIndex].values) {
+                currentValues[existingEntryIndex].values = {};
+              }
+              currentValues[existingEntryIndex].values[fieldLabel] = formData.defaultValue;
+              currentValues[existingEntryIndex].updatedAt = new Date().toISOString();
+            } else {
+              // Create new entry for this visa type
+              currentValues.push({
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+                category: "visa",
+                visaType: visaType,
+                values: {
+                  [fieldLabel]: formData.defaultValue,
+                },
+                createdAt: new Date().toISOString(),
+                isActive: true,
+              });
+            }
+          }
+
+          // Save all updated values
+          await saveAdminFieldValues("visa", currentValues, ADMIN_EMAIL);
+        } catch (valueError) {
+          // Don't fail the whole operation if value saving fails
+          console.error("Error saving field value:", valueError);
+        }
+      }
+
       setShowForm(false);
       resetForm();
       fetchFields();
     } catch (err) {
       setError("فشل في حفظ الحقل.");
-      console.error(err);
     }
     setActionLoading(false);
   };
@@ -231,7 +342,7 @@ const AdminVisaFormFields = () => {
       setToast("تم حذف الحقل بنجاح!");
     } catch (err) {
       setError("فشل حذف الحقل.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -259,14 +370,14 @@ const AdminVisaFormFields = () => {
       for (const field of updatedFields) {
         await updateDoc(doc(db, "visaFormFields", field.id), {
           order: field.order,
-          updatedAt: new Date(),
+          updatedAt: new Date().toISOString(),
         });
       }
       setFields(updatedFields);
       setToast("تم تغيير ترتيب الحقول بنجاح!");
     } catch (err) {
       setError("فشل في تغيير الترتيب.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -278,9 +389,33 @@ const AdminVisaFormFields = () => {
           {toast}
         </div>
       )}
+      <div className="mb-6">
+        <div className="flex items-center gap-4 mb-4">
+          <label className="text-lg font-semibold text-gray-700">
+            اختر نوع التأشيرة:
+          </label>
+          <select
+            value={selectedVisaId}
+            onChange={(e) => setSelectedVisaId(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:outline-none"
+          >
+            <option value="all">جميع التأشيرات</option>
+            {visas.map((visa) => (
+              <option key={visa.id} value={visa.id}>
+                {visa.title}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">
           حقول نموذج طلب التأشيرة
+          {selectedVisaId !== "all" && (
+            <span className="text-lg font-normal text-gray-600 mr-2">
+              ({visas.find((v) => v.id === selectedVisaId)?.title || ""})
+            </span>
+          )}
         </h1>
         <button
           className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded-md cursor-pointer hover:bg-[hsl(173,100%,20%)] transition-colors"
@@ -293,28 +428,47 @@ const AdminVisaFormFields = () => {
         <div className="text-center text-gray-500">جاري التحميل...</div>
       ) : error ? (
         <div className="text-center text-red-600">{error}</div>
-      ) : fields.length === 0 ? (
-        <div className="text-center text-gray-500">لا توجد حقول بعد.</div>
       ) : (
         <>
-          {/* Desktop Table */}
-          <div className="hidden md:block">
-            <div className="overflow-x-auto bg-white rounded-lg shadow">
-              <table className="w-full text-right">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="px-2 py-3 font-semibold w-20">الترتيب</th>
-                    <th className="px-2 py-3 font-semibold w-40">اسم الحقل</th>
-                    <th className="px-2 py-3 font-semibold w-32">النوع</th>
-                    <th className="px-2 py-3 font-semibold max-w-[200px]">
-                      النص التوضيحي
-                    </th>
-                    <th className="px-2 py-3 font-semibold w-24">مطلوب</th>
-                    <th className="px-2 py-3 font-semibold w-40">إجراءات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fields.map((field, index) => (
+          {(() => {
+            // Filter fields based on selected visa
+            const filteredFields =
+              selectedVisaId === "all"
+                ? fields
+                : fields.filter(
+                    (field) =>
+                      !field.visaId || field.visaId === selectedVisaId
+                  );
+
+            if (filteredFields.length === 0) {
+              return (
+                <div className="text-center text-gray-500">
+                  لا توجد حقول لهذا النوع من التأشيرة.
+                </div>
+              );
+            }
+
+            return (
+              <>
+                {/* Desktop Table */}
+                <div className="hidden md:block">
+                  <div className="overflow-x-auto bg-white rounded-lg shadow">
+                    <table className="w-full text-right">
+                      <thead>
+                        <tr className="bg-gray-100">
+                          <th className="px-2 py-3 font-semibold w-20">الترتيب</th>
+                          <th className="px-2 py-3 font-semibold w-40">اسم الحقل</th>
+                          <th className="px-2 py-3 font-semibold w-32">النوع</th>
+                          <th className="px-2 py-3 font-semibold max-w-[200px]">
+                            النص التوضيحي
+                          </th>
+                          <th className="px-2 py-3 font-semibold w-24">مطلوب</th>
+                          <th className="px-2 py-3 font-semibold w-32">نوع التأشيرة</th>
+                          <th className="px-2 py-3 font-semibold w-40">إجراءات</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredFields.map((field, index) => (
                     <tr key={field.id} className="border-b align-top">
                       <td className="px-2 py-3">
                         <div className="flex flex-col gap-1">
@@ -331,7 +485,7 @@ const AdminVisaFormFields = () => {
                           <button
                             onClick={() => moveField(field.id, "down")}
                             disabled={
-                              index === fields.length - 1 || actionLoading
+                              index === filteredFields.length - 1 || actionLoading
                             }
                             className="bg-gray-200 cursor-pointer text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
                           >
@@ -383,74 +537,83 @@ const AdminVisaFormFields = () => {
               </table>
             </div>
           </div>
-          {/* Mobile Card List */}
-          <div className="grid grid-cols-1 gap-4 md:hidden">
-            {fields.map((field, index) => (
-              <div
-                key={field.id}
-                className="p-4 space-y-3 bg-white rounded-lg shadow"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-800">
-                      {field.order}
-                    </span>
-                    <h3 className="font-semibold text-gray-800">
-                      {field.label}
-                    </h3>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => moveField(field.id, "up")}
-                      disabled={index === 0 || actionLoading}
-                      className="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
+                {/* Mobile Card List */}
+                <div className="grid grid-cols-1 gap-4 md:hidden">
+                  {filteredFields.map((field, index) => (
+                    <div
+                      key={field.id}
+                      className="p-4 space-y-3 bg-white rounded-lg shadow"
                     >
-                      ↑
-                    </button>
-                    <button
-                      onClick={() => moveField(field.id, "down")}
-                      disabled={index === fields.length - 1 || actionLoading}
-                      className="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
-                    >
-                      ↓
-                    </button>
-                  </div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-gray-800">
+                            {field.order}
+                          </span>
+                          <h3 className="font-semibold text-gray-800">
+                            {field.label}
+                          </h3>
+                        </div>
+                        <div className="flex gap-1">
+                          <button
+                            onClick={() => moveField(field.id, "up")}
+                            disabled={index === 0 || actionLoading}
+                            className="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            onClick={() => moveField(field.id, "down")}
+                            disabled={index === filteredFields.length - 1 || actionLoading}
+                            className="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50"
+                          >
+                            ↓
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-600">
+                          <span className="font-medium">النوع:</span>{" "}
+                          {fieldTypes.find((t) => t.value === field.type)?.label ||
+                            field.type}
+                        </p>
+                        {field.placeholder && (
+                          <p className="text-sm text-gray-600">
+                            <span className="font-medium">النص التوضيحي:</span>{" "}
+                            {field.placeholder}
+                          </p>
+                        )}
+                        <p className="text-sm text-gray-600">
+                          <span className="font-medium">مطلوب:</span>{" "}
+                          {field.required ? "نعم" : "لا"}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          <span className="font-medium">نوع التأشيرة:</span>{" "}
+                          {field.visaId
+                            ? visas.find((v) => v.id === field.visaId)?.title || "غير معروف"
+                            : "جميع التأشيرات"}
+                        </p>
+                      </div>
+                      <div className="flex gap-2 justify-end mt-2">
+                        <button
+                          className="bg-yellow-400 text-white cursor-pointer px-3 py-1 rounded hover:bg-yellow-500"
+                          onClick={() => handleEdit(field)}
+                        >
+                          تعديل
+                        </button>
+                        <button
+                          className="bg-red-500 text-white px-3 cursor-pointer py-1 rounded hover:bg-red-600"
+                          onClick={() => handleDelete(field)}
+                          disabled={actionLoading}
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="space-y-2">
-                  <p className="text-sm text-gray-600">
-                    <span className="font-medium">النوع:</span>{" "}
-                    {fieldTypes.find((t) => t.value === field.type)?.label ||
-                      field.type}
-                  </p>
-                  {field.placeholder && (
-                    <p className="text-sm text-gray-600">
-                      <span className="font-medium">النص التوضيحي:</span>{" "}
-                      {field.placeholder}
-                    </p>
-                  )}
-                  <p className="text-sm text-gray-600">
-                    <span className="font-medium">مطلوب:</span>{" "}
-                    {field.required ? "نعم" : "لا"}
-                  </p>
-                </div>
-                <div className="flex gap-2 justify-end mt-2">
-                  <button
-                    className="bg-yellow-400 text-white cursor-pointer px-3 py-1 rounded hover:bg-yellow-500"
-                    onClick={() => handleEdit(field)}
-                  >
-                    تعديل
-                  </button>
-                  <button
-                    className="bg-red-500 text-white px-3 cursor-pointer py-1 rounded hover:bg-red-600"
-                    onClick={() => handleDelete(field)}
-                    disabled={actionLoading}
-                  >
-                    حذف
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              </>
+            );
+          })()}
         </>
       )}
       {/* Form Modal */}
@@ -494,16 +657,48 @@ const AdminVisaFormFields = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block mb-1 font-medium">النص التوضيحي</label>
-                <input
-                  name="placeholder"
-                  value={formData.placeholder}
-                  onChange={handleInputChange}
-                  type="text"
-                  className="w-full p-2 border rounded"
-                />
-              </div>
+              {formData.type !== "price" && formData.type !== "info" && (
+                <div>
+                  <label className="block mb-1 font-medium">النص التوضيحي</label>
+                  <input
+                    name="placeholder"
+                    value={formData.placeholder}
+                    onChange={handleInputChange}
+                    type="text"
+                    className="w-full p-2 border rounded"
+                  />
+                </div>
+              )}
+              {(formData.type === "price" || formData.type === "info") && (
+                <div>
+                  <label className="block mb-1 font-medium">
+                    {formData.type === "price" ? "القيمة (السعر)" : "القيمة (المعلومة)"} *
+                  </label>
+                  {formData.type === "price" ? (
+                    <input
+                      name="defaultValue"
+                      value={formData.defaultValue}
+                      onChange={handleInputChange}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      className="w-full p-2 border rounded"
+                      required
+                      placeholder="أدخل السعر"
+                    />
+                  ) : (
+                    <textarea
+                      name="defaultValue"
+                      value={formData.defaultValue}
+                      onChange={handleInputChange}
+                      rows={3}
+                      className="w-full p-2 border rounded"
+                      required
+                      placeholder="أدخل المعلومة"
+                    />
+                  )}
+                </div>
+              )}
               <div>
                 <label className="block mb-1 font-medium">الترتيب</label>
                 <input

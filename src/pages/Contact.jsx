@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import {
   FaMapMarkerAlt,
   FaPhoneAlt,
@@ -6,7 +6,6 @@ import {
   FaClock,
 } from "react-icons/fa";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 
 const Contact = () => {
   const [formData, setFormData] = useState({
@@ -26,7 +25,6 @@ const Contact = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     // Handle form submission
-    console.log(formData);
   };
 
   return (
@@ -255,9 +253,10 @@ const Contact = () => {
           </div>
         </section>
       </main>
-      <Footer />
+      
     </>
   );
 };
 
 export default Contact;
+

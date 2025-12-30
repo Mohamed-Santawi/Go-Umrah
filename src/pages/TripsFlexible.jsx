@@ -1,5 +1,5 @@
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+﻿import Header from "../components/Header";
+
 import TripProductGrid from "../components/TripProductGrid";
 import tripFlexibleHero from "../assets/islamic/flexible_trip.jpg";
 
@@ -12,8 +12,9 @@ const TripsFlexible = () => (
       heroImage={tripFlexibleHero}
       tripType="flexible"
     />
-    <Footer />
+    
   </>
 );
 
 export default TripsFlexible;
+

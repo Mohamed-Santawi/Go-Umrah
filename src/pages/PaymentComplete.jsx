@@ -2,14 +2,29 @@ import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { doc, getDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  collection,
+  query,
+  where,
+  orderBy,
+  getDocs,
+} from "firebase/firestore";
 import { db } from "../firebase/config";
+import {
+  generateOrderId,
+  formatPrice,
+  formatDateArabic,
+  calculateCreationOrder,
+} from "../utils/orderUtils";
 
 const PaymentComplete = () => {
   const [searchParams] = useSearchParams();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [orderCount, setOrderCount] = useState(0);
 
   useEffect(() => {
     const fetchBooking = async () => {
@@ -26,20 +41,29 @@ const PaymentComplete = () => {
 
         if (bookingSnap.exists()) {
           const bookingData = { id: bookingSnap.id, ...bookingSnap.data() };
-          console.log("=== PaymentComplete DEBUG ===");
-          console.log("Full booking data from Firestore:", bookingData);
-          console.log("Selected bank:", bookingData.selectedBank);
-          console.log("Exchange rate:", bookingData.exchangeRate);
-          console.log("Total price:", bookingData.totalPrice);
-          console.log("Payment status:", bookingData.paymentStatus);
-          console.log("Order status:", bookingData.orderStatus);
-          console.log("=== END PaymentComplete DEBUG ===");
+
+          // Calculate creation order for this specific order
+          // Fetch all orders of the same type without ordering to avoid composite index requirement
+          const allOrdersQuery = query(
+            collection(db, "bookings"),
+            where("productType", "==", bookingData.productType || "store")
+          );
+          const allOrdersSnapshot = await getDocs(allOrdersQuery);
+          const allOrders = allOrdersSnapshot.docs.map((docSnapshot) => ({
+            id: docSnapshot.id,
+            ...docSnapshot.data(),
+          }));
+
+          // Calculate creation order using the shared utility function
+          const creationOrder = calculateCreationOrder(bookingId, allOrders);
+          setOrderCount(creationOrder);
+
           setBooking(bookingData);
         } else {
           setError("لم يتم العثور على الطلب");
         }
       } catch (err) {
-        console.error("Error fetching booking:", err);
+
         setError("حدث خطأ في جلب بيانات الطلب");
       } finally {
         setLoading(false);
@@ -168,43 +192,20 @@ const PaymentComplete = () => {
                   تفاصيل الطلب:
                 </h3>
                 <p className="text-sm text-gray-600 mb-1">
-                  رقم الطلب: {booking.id}
+                  رقم الطلب: {generateOrderId(booking, orderCount)}
                 </p>
                 <p className="text-sm text-gray-600 mb-1">
-                  {booking.productType === "hotel" ? "الفندق:" :
-                   booking.productType === "attraction" ? "الجولة:" :
-                   booking.productType === "flight" ? "الرحلة:" : "المنتج:"}{" "}
+                  {booking.productType === "hotel"
+                    ? "الفندق:"
+                    : booking.productType === "attraction"
+                    ? "الجولة:"
+                    : booking.productType === "flight"
+                    ? "الرحلة:"
+                    : "المنتج:"}{" "}
                   {booking.productName}
                 </p>
                 <p className="text-sm text-gray-600">
-                  السعر:{" "}
-                  {(() => {
-                    console.log("=== PRICE CALCULATION DEBUG ===");
-                    console.log("booking.selectedBank:", booking.selectedBank);
-                    console.log("booking.exchangeRate:", booking.exchangeRate);
-                    console.log("booking.totalPrice:", booking.totalPrice);
-
-                    const isEgyptian = booking.selectedBank === "egyptian";
-                    const hasExchangeRate = booking.exchangeRate;
-
-                    console.log("Is Egyptian bank:", isEgyptian);
-                    console.log("Has exchange rate:", hasExchangeRate);
-
-                    if (isEgyptian && hasExchangeRate) {
-                      const calculatedAmount =
-                        booking.totalPrice * booking.exchangeRate;
-                      console.log("Calculated EGP amount:", calculatedAmount);
-                      const formattedAmount =
-                        calculatedAmount.toLocaleString("ar-EG");
-                      console.log("Formatted EGP amount:", formattedAmount);
-                      console.log("=== END PRICE CALCULATION DEBUG ===");
-                      return `${formattedAmount} جنيه`;
-                    } else {
-                      console.log("Using SAR amount:", booking.totalPrice);
-                      console.log("=== END PRICE CALCULATION DEBUG ===");
-                      return `${booking.totalPrice} ر.س`;
-                    }
-                  })()}
+                  السعر: {formatPrice(booking)}
                 </p>
               </div>
             )}

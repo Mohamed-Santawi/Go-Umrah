@@ -19,7 +19,7 @@ const FlightBookingForm = ({ flightData, onBookingSubmit }) => {
 
       await onBookingSubmit(bookingData);
     } catch (error) {
-      console.error("Error submitting flight booking:", error);
+
     } finally {
       setLoading(false);
     }

@@ -18,8 +18,9 @@ import {
 } from "firebase/storage";
 import AdminLayout from "../components/AdminLayout";
 import ImageUploader from "../components/ImageUploader";
-
-const ADMIN_EMAIL = "taw3iaaa@gmail.com";
+import { FaPlus } from "react-icons/fa";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { useLocation } from "react-router-dom";
 
 const AdminVisas = () => {
   const [visas, setVisas] = useState([]);
@@ -40,18 +41,38 @@ const AdminVisas = () => {
     detailsLink: "",
     applyLink: "",
     order: 1,
+    imageWidth: 400,
+    imageHeight: 200,
+    customFields: [],
+    cardSections: [],
   });
   const [uploading, setUploading] = useState(false);
 
-  // Auth check
+  const location = useLocation();
+
+  // Auth check with permissions
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (!user || user.email !== ADMIN_EMAIL) {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
         navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
       }
     });
     return () => unsubscribe();
-  }, [navigate]);
+  }, [navigate, location.pathname]);
 
   // Fetch visas
   const fetchVisas = async () => {
@@ -66,7 +87,7 @@ const AdminVisas = () => {
       setVisas(visasData.sort((a, b) => (a.order || 0) - (b.order || 0)));
     } catch (err) {
       setError("فشل في تحميل التأشيرات.");
-      console.error(err);
+
     }
     setLoading(false);
   };
@@ -107,7 +128,7 @@ const AdminVisas = () => {
       }));
     } catch (err) {
       setError("فشل رفع الصورة. حاول مرة أخرى.");
-      console.error(err);
+
     }
     setUploading(false);
   };
@@ -117,7 +138,7 @@ const AdminVisas = () => {
       try {
         await deleteObject(ref(storage, formData.imagePath));
       } catch (err) {
-        console.error("Error deleting image:", err);
+
       }
     }
     setFormData((prev) => ({
@@ -136,6 +157,10 @@ const AdminVisas = () => {
       detailsLink: "",
       applyLink: "",
       order: 1,
+      imageWidth: 400,
+      imageHeight: 200,
+      customFields: [],
+      cardSections: [],
     });
     setEditingVisa(null);
   };
@@ -155,9 +180,31 @@ const AdminVisas = () => {
       detailsLink: visa.detailsLink || "",
       applyLink: visa.applyLink || "",
       order: visa.order || 1,
+      imageWidth: visa.imageWidth || 400,
+      imageHeight: visa.imageHeight || 200,
+      customFields: visa.customFields || [],
+      cardSections: visa.cardSections || [],
     });
     setEditingVisa(visa);
     setShowForm(true);
+  };
+
+  // Helper function to normalize URLs
+  const normalizeUrl = (url) => {
+    if (!url || !url.trim()) {
+      return "";
+    }
+    let normalizedUrl = url.trim();
+
+    // If it doesn't start with http:// or https://, add https://
+    if (
+      !normalizedUrl.startsWith("http://") &&
+      !normalizedUrl.startsWith("https://")
+    ) {
+      normalizedUrl = "https://" + normalizedUrl;
+    }
+
+    return normalizedUrl;
   };
 
   const handleSubmit = async (e) => {
@@ -174,10 +221,14 @@ const AdminVisas = () => {
         description: formData.description.trim(),
         imageUrl: formData.imageUrl,
         imagePath: formData.imagePath,
-        detailsLink: formData.detailsLink.trim(),
-        applyLink: formData.applyLink.trim(),
+        detailsLink: normalizeUrl(formData.detailsLink),
+        applyLink: normalizeUrl(formData.applyLink),
         order: parseInt(formData.order),
-        updatedAt: new Date(),
+        imageWidth: parseInt(formData.imageWidth),
+        imageHeight: parseInt(formData.imageHeight),
+        customFields: formData.customFields || [],
+        cardSections: formData.cardSections || [],
+        updatedAt: new Date().toISOString(),
       };
       if (editingVisa) {
         await updateDoc(doc(db, "visas", editingVisa.id), visaData);
@@ -185,7 +236,7 @@ const AdminVisas = () => {
       } else {
         await addDoc(collection(db, "visas"), {
           ...visaData,
-          createdAt: new Date(),
+          createdAt: new Date().toISOString(),
         });
         setToast("تم إنشاء التأشيرة بنجاح!");
       }
@@ -194,7 +245,7 @@ const AdminVisas = () => {
       fetchVisas();
     } catch (err) {
       setError("فشل في حفظ التأشيرة.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -208,7 +259,7 @@ const AdminVisas = () => {
         try {
           await deleteObject(ref(storage, visa.imagePath));
         } catch (storageError) {
-          console.error("Could not delete image from storage:", storageError);
+
         }
       }
       await deleteDoc(doc(db, "visas", visa.id));
@@ -216,7 +267,7 @@ const AdminVisas = () => {
       setToast("تم حذف التأشيرة بنجاح!");
     } catch (err) {
       setError("فشل حذف التأشيرة.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -244,14 +295,14 @@ const AdminVisas = () => {
       for (const visa of updatedVisas) {
         await updateDoc(doc(db, "visas", visa.id), {
           order: visa.order,
-          updatedAt: new Date(),
+          updatedAt: new Date().toISOString(),
         });
       }
       setVisas(updatedVisas);
       setToast("تم تغيير ترتيب التأشيرات بنجاح!");
     } catch (err) {
       setError("فشل في تغيير الترتيب.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -264,7 +315,9 @@ const AdminVisas = () => {
         </div>
       )}
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">أنواع التأشيرات</h1>
+        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">
+          أنواع التأشيرات
+        </h1>
         <button
           className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded-md cursor-pointer hover:bg-[hsl(173,100%,20%)] transition-colors"
           onClick={handleAdd}
@@ -341,7 +394,8 @@ const AdminVisas = () => {
                             href={visa.detailsLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline block"
+                            className="text-blue-600 hover:underline block text-sm"
+                            title={visa.detailsLink}
                           >
                             التفاصيل
                           </a>
@@ -351,7 +405,8 @@ const AdminVisas = () => {
                             href={visa.applyLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-green-600 hover:underline block"
+                            className="text-green-600 hover:underline block text-sm"
+                            title={visa.applyLink}
                           >
                             التقديم
                           </a>
@@ -429,6 +484,7 @@ const AdminVisas = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-blue-600 hover:underline text-xs block mt-1"
+                        title={visa.detailsLink}
                       >
                         رابط التفاصيل
                       </a>
@@ -465,96 +521,685 @@ const AdminVisas = () => {
           </div>
         </>
       )}
-      {/* Form Modal */}
+      {/* Full Page Form */}
       {showForm && (
-        <div className=" fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center">
-          <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-lg relative overflow-y-auto max-h-[97vh]">
-            <button
-              className="absolute top-2 left-2 text-gray-500 hover:text-gray-700 cursor-pointer"
-              onClick={() => setShowForm(false)}
-            >
-              ×
-            </button>
-            <h2 className="text-xl font-bold mb-6 text-[hsl(173,100%,25%)]">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-bold text-[hsl(173,100%,25%)]">
               {editingVisa ? "تعديل التأشيرة" : "إضافة تأشيرة جديدة"}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-5">
+            </h1>
+            <button
+              onClick={() => {
+                setShowForm(false);
+                setEditingVisa(null);
+                resetForm();
+              }}
+              className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 cursor-pointer"
+            >
+              إلغاء
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-md p-6 space-y-6">
+            {/* Build Visa Card Section */}
               <div>
-                <label className="block mb-1 font-medium">اسم التأشيرة *</label>
+              <h2 className="text-xl font-semibold mb-4 text-gray-800">
+                بناء بطاقة التأشيرة
+              </h2>
+              <div className="bg-blue-50 border-r-4 border-blue-500 p-4 mb-4 rounded">
+                <p className="text-blue-800 font-medium mb-1">
+                  📋 هذا القسم لإنشاء بطاقة التأشيرة
+                </p>
+                <p className="text-blue-700 text-sm">
+                  الحقول والأقسام التي تضيفها هنا ستظهر في بطاقة التأشيرة على
+                  صفحة التأشيرات. يمكنك إضافة اسم التأشيرة، الصورة، الحقول المخصصة،
+                  وأقسام مثل المميزات.
+                </p>
+              </div>
+              <p className="text-gray-600 mb-4 text-sm">
+                أضف حقول مخصصة ستظهر في بطاقة التأشيرة - يمكنك إضافة حقول مختلفة
+                حسب نوعها
+              </p>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Left Side - Form Builder */}
+                <div className="space-y-4">
+                  {/* Basic Card Information */}
+                  <div className="border-2 border-[hsl(173,100%,25%)] rounded-lg p-4 bg-blue-50">
+                    <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                      معلومات البطاقة الأساسية
+                    </h3>
+
+                    {/* Visa Title */}
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        اسم التأشيرة *
+                      </label>
                 <input
+                        type="text"
                   name="title"
                   value={formData.title}
                   onChange={handleInputChange}
-                  type="text"
-                  className="w-full p-2 border rounded"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                        placeholder="أدخل اسم التأشيرة"
                   required
                 />
               </div>
-              <div>
-                <label className="block mb-1 font-medium">الوصف</label>
+
+                    {/* Visa Image */}
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        صورة التأشيرة الرئيسية
+                      </label>
+                      <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                        {formData.imageUrl ? (
+                          <div className="relative">
+                            <img
+                              src={formData.imageUrl}
+                              alt="Visa preview"
+                              className="w-full h-32 object-cover rounded-lg mb-2"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleRemoveImage}
+                              className="absolute top-2 left-2 bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600"
+                            >
+                              حذف
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="text-center py-4">
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={handleImageUpload}
+                              className="hidden"
+                              id="visa-image-upload"
+                            />
+                            <label
+                              htmlFor="visa-image-upload"
+                              className="cursor-pointer bg-[hsl(173,100%,25%)] text-white px-4 py-2 rounded-lg hover:bg-[hsl(173,100%,35%)] inline-block"
+                            >
+                              اختر صورة
+                            </label>
+                            <p className="text-xs text-gray-400 mt-2">
+                              أو اسحب وأفلت الصورة هنا
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Description */}
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        الوصف القصير للبطاقة
+                      </label>
                 <textarea
                   name="description"
                   value={formData.description}
                   onChange={handleInputChange}
-                  className="w-full p-2 border rounded"
                   rows={3}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                        placeholder="وصف قصير يظهر في بطاقة التأشيرة"
                 />
               </div>
-              <div>
-                <label className="block mb-1 font-medium">رابط التفاصيل</label>
+
+                    {/* Links */}
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        رابط التفاصيل
+                      </label>
                 <input
+                        type="text"
                   name="detailsLink"
                   value={formData.detailsLink}
                   onChange={handleInputChange}
-                  type="text"
-                  className="w-full p-2 border rounded"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                  placeholder="مثال: www.domain.com أو domain.com"
                 />
+                <p className="text-xs text-gray-500 mt-1">
+                  يمكنك إدخال الرابط مع أو بدون http:// أو https://
+                </p>
               </div>
+
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        رابط التقديم
+                      </label>
+                      <input
+                        type="text"
+                        name="applyLink"
+                        value={formData.applyLink}
+                        onChange={handleInputChange}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                        placeholder="مثال: www.domain.com أو domain.com"
+                      />
+                    </div>
+
+                    {/* Order and Image Dimensions */}
+                    <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="block mb-1 font-medium">رابط التقديم</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          الترتيب
+                        </label>
                 <input
-                  name="applyLink"
-                  value={formData.applyLink}
-                  onChange={handleInputChange}
-                  type="text"
-                  className="w-full p-2 border rounded"
-                />
-              </div>
-              <div>
-                <label className="block mb-1 font-medium">الترتيب</label>
-                <input
+                          type="number"
                   name="order"
                   value={formData.order}
                   onChange={handleInputChange}
-                  type="number"
                   min="1"
-                  className="w-full p-2 border rounded"
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
                 />
               </div>
+                    </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                    عرض الصورة (px)
+                  </label>
+                  <input
+                          type="number"
+                    name="imageWidth"
+                    value={formData.imageWidth}
+                    onChange={handleInputChange}
+                    min="100"
+                    max="800"
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                  />
+                </div>
+                <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                    ارتفاع الصورة (px)
+                  </label>
+                  <input
+                          type="number"
+                    name="imageHeight"
+                    value={formData.imageHeight}
+                    onChange={handleInputChange}
+                    min="100"
+                    max="600"
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                  />
+                </div>
+              </div>
+                  </div>
+
+                  {/* Custom Fields Section */}
+                  <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mt-4">
+                    <h3 className="text-md font-semibold mb-3 text-gray-700">
+                      الحقول المخصصة
+                    </h3>
+                    <p className="text-xs text-gray-500 mb-3">
+                      أضف حقول مخصصة ستظهر في بطاقة التأشيرة
+                    </p>
+                    {(formData.customFields || []).map((customField, index) => (
+                      <div
+                        key={index}
+                        className="border border-gray-300 rounded-lg p-3 bg-white mb-3"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-gray-700">
+                            حقل #{index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newCustomFields = (formData.customFields || []).filter(
+                                (_, i) => i !== index
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                customFields: newCustomFields,
+                              }));
+                            }}
+                            className="text-red-600 hover:text-red-800 text-sm"
+                          >
+                            حذف
+                          </button>
+                        </div>
+
+                        <div className="space-y-2">
               <div>
-                <label className="block mb-1 font-medium">صورة التأشيرة</label>
-                <ImageUploader
-                  images={formData.imageUrl ? [{ url: formData.imageUrl }] : []}
-                  onUpload={handleImageUpload}
-                  onRemove={handleRemoveImage}
-                  uploading={uploading}
-                  multiple={false}
-                  label="اضغط أو اسحب الصورة هنا للرفع"
-                  accept="image/*"
+                            <label className="block text-xs font-medium text-gray-600 mb-1">
+                              نوع الحقل
+                            </label>
+                            <select
+                              value={customField.type || "text"}
+                              onChange={(e) => {
+                                const newCustomFields = [...(formData.customFields || [])];
+                                newCustomFields[index] = {
+                                  ...customField,
+                                  type: e.target.value,
+                                };
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  customFields: newCustomFields,
+                                }));
+                              }}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                            >
+                              <option value="text">نص</option>
+                              <option value="textarea">نص طويل</option>
+                              <option value="number">رقم</option>
+                              <option value="date">تاريخ</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1">
+                              التسمية
+                            </label>
+                            <input
+                              type="text"
+                              value={customField.label || ""}
+                              onChange={(e) => {
+                                const newCustomFields = [...(formData.customFields || [])];
+                                newCustomFields[index] = {
+                                  ...customField,
+                                  label: e.target.value,
+                                };
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  customFields: newCustomFields,
+                                }));
+                              }}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                              placeholder="مثال: المدة"
                 />
               </div>
-              {error && <div className="text-center text-red-600">{error}</div>}
-              <div className="flex justify-end gap-4">
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1">
+                              القيمة
+                            </label>
+                            {customField.type === "textarea" ? (
+                              <textarea
+                                value={customField.value || ""}
+                                onChange={(e) => {
+                                  const newCustomFields = [...(formData.customFields || [])];
+                                  newCustomFields[index] = {
+                                    ...customField,
+                                    value: e.target.value,
+                                  };
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    customFields: newCustomFields,
+                                  }));
+                                }}
+                                rows="2"
+                                className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                                placeholder="أدخل القيمة"
+                              />
+                            ) : (
+                              <input
+                                type={customField.type === "number" ? "number" : customField.type === "date" ? "date" : "text"}
+                                value={customField.value || ""}
+                                onChange={(e) => {
+                                  const newCustomFields = [...(formData.customFields || [])];
+                                  newCustomFields[index] = {
+                                    ...customField,
+                                    value: e.target.value,
+                                  };
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    customFields: newCustomFields,
+                                  }));
+                                }}
+                                className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                                placeholder="أدخل القيمة"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          customFields: [
+                            ...(prev.customFields || []),
+                            {
+                              label: "",
+                              type: "text",
+                              value: "",
+                            },
+                          ],
+                        }));
+                      }}
+                      className="w-full bg-[hsl(173,100%,25%)] text-white px-4 py-2 rounded hover:bg-[hsl(173,100%,35%)] flex items-center justify-center gap-2 text-sm"
+                    >
+                      <FaPlus />
+                      <span>إضافة حقل جديد</span>
+                    </button>
+                  </div>
+
+                  {/* Card Sections */}
+                  <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mt-4">
+                    <h3 className="text-md font-semibold mb-3 text-gray-700">
+                      أقسام البطاقة (مثل: المميزات)
+                    </h3>
+                    <p className="text-xs text-gray-500 mb-3">
+                      أضف أقسام ستظهر في بطاقة التأشيرة مع عنوان ومحتوى
+                    </p>
+                    {(formData.cardSections || []).map((section, index) => (
+                      <div
+                        key={section.id || index}
+                        className="border border-gray-300 rounded-lg p-3 bg-white mb-3"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-gray-700">
+                            قسم #{index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newCardSections = (formData.cardSections || []).filter(
+                                (_, i) => i !== index
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                cardSections: newCardSections,
+                              }));
+                            }}
+                            className="text-red-600 hover:text-red-800 text-sm"
+                          >
+                            حذف
+                          </button>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1">
+                              عنوان القسم
+                            </label>
+                            <input
+                              type="text"
+                              value={section.title || ""}
+                              onChange={(e) => {
+                                const newCardSections = [...(formData.cardSections || [])];
+                                newCardSections[index] = {
+                                  ...section,
+                                  title: e.target.value,
+                                };
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  cardSections: newCardSections,
+                                }));
+                              }}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                              placeholder="مثال: المميزات"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1">
+                              نوع المحتوى
+                            </label>
+                            <select
+                              value={section.type || "text"}
+                              onChange={(e) => {
+                                const newCardSections = [...(formData.cardSections || [])];
+                                newCardSections[index] = {
+                                  ...section,
+                                  type: e.target.value,
+                                };
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  cardSections: newCardSections,
+                                }));
+                              }}
+                              className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                            >
+                              <option value="text">نص</option>
+                              <option value="textarea">نص طويل</option>
+                              <option value="list">قائمة</option>
+                            </select>
+                          </div>
+
+                          {section.type === "list" ? (
+                            <div>
+                              <label className="block text-xs font-medium text-gray-600 mb-1">
+                                عناصر القائمة (كل عنصر في سطر منفصل)
+                              </label>
+                              <textarea
+                                value={
+                                  Array.isArray(section.items)
+                                    ? section.items.join("\n")
+                                    : ""
+                                }
+                                onChange={(e) => {
+                                  const items = e.target.value
+                                    .split("\n")
+                                    .map((item) => item.trim())
+                                    .filter((item) => item);
+                                  const newCardSections = [...(formData.cardSections || [])];
+                                  newCardSections[index] = {
+                                    ...section,
+                                    items,
+                                  };
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    cardSections: newCardSections,
+                                  }));
+                                }}
+                                rows="5"
+                                className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                                placeholder="عنصر 1&#10;عنصر 2&#10;عنصر 3&#10;عنصر 4"
+                              />
+                              <p className="text-xs text-gray-500 mt-1">
+                                أدخل كل عنصر في سطر منفصل. سيتم عرضها كقائمة نقطية.
+                              </p>
+                            </div>
+                          ) : (
+                            <div>
+                              <label className="block text-xs font-medium text-gray-600 mb-1">
+                                المحتوى
+                              </label>
+                              <textarea
+                                value={section.content || ""}
+                                onChange={(e) => {
+                                  const newCardSections = [...(formData.cardSections || [])];
+                                  newCardSections[index] = {
+                                    ...section,
+                                    content: e.target.value,
+                                  };
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    cardSections: newCardSections,
+                                  }));
+                                }}
+                                rows="3"
+                                className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                                placeholder="أدخل المحتوى هنا..."
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          cardSections: [
+                            ...(prev.cardSections || []),
+                            {
+                              id: Date.now().toString(),
+                              title: "",
+                              type: "text",
+                              content: "",
+                              items: [],
+                            },
+                          ],
+                        }));
+                      }}
+                      className="w-full bg-[hsl(173,100%,25%)] text-white px-4 py-2 rounded hover:bg-[hsl(173,100%,35%)] flex items-center justify-center gap-2 text-sm"
+                    >
+                      <FaPlus />
+                      <span>إضافة قسم جديد</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Side - Live Preview */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4 text-gray-800">
+                    معاينة البطاقة
+                  </h3>
+                  <div className="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden sticky top-4">
+                    {/* Visa Card Preview */}
+                    <div className="relative">
+                      <img
+                        src={
+                          formData.imageUrl ||
+                          `https://via.placeholder.com/${
+                            formData.imageWidth || 400
+                          }x${formData.imageHeight || 200}?text=صورة+التأشيرة`
+                        }
+                        alt={formData.title || "التأشيرة"}
+                        className="w-full object-cover"
+                        style={{
+                          height: `${formData.imageHeight || 200}px`,
+                          maxHeight: `${formData.imageHeight || 200}px`,
+                          minHeight: `${formData.imageHeight || 200}px`,
+                        }}
+                      />
+                    </div>
+                    <div className="p-4">
+                      <h3 className="text-lg font-semibold text-[hsl(173,100%,25%)] mb-2">
+                        {formData.title || "اسم التأشيرة"}
+                      </h3>
+
+                      <p className="text-gray-600 text-sm mb-4 line-clamp-3">
+                        {formData.description || "وصف التأشيرة..."}
+                      </p>
+
+                      {/* Custom Fields Preview */}
+                      {formData.customFields &&
+                        formData.customFields.length > 0 && (
+                          <div className="mb-4 space-y-2">
+                            {formData.customFields.map((field, index) => {
+                              if (!field.value) return null;
+                              return (
+                                <div
+                                  key={index}
+                                  className="text-xs text-gray-600"
+                                >
+                                  {field.label && (
+                                    <span className="font-medium text-[hsl(173,100%,25%)]">
+                                      {field.label}:{" "}
+                                    </span>
+                                  )}
+                                  {field.value}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                      {/* Card Sections Preview */}
+                      {formData.cardSections &&
+                        formData.cardSections.length > 0 && (
+                          <div className="mb-4 space-y-3">
+                            {formData.cardSections.map((section, index) => {
+                              if (!section.title) return null;
+                              return (
+                                <div
+                                  key={section.id || index}
+                                  className="border-t border-gray-200 pt-3"
+                                >
+                                  <h4 className="font-semibold mb-2 text-[hsl(173,100%,25%)] text-sm">
+                                    {section.title}
+                                  </h4>
+                                  {section.type === "text" && section.content && (
+                                    <p className="text-gray-600 text-xs line-clamp-2">
+                                      {section.content}
+                                    </p>
+                                  )}
+                                  {section.type === "textarea" &&
+                                    section.content && (
+                                      <p className="text-gray-600 text-xs line-clamp-2">
+                                        {section.content}
+                                      </p>
+                                    )}
+                                  {section.type === "list" &&
+                                    Array.isArray(section.items) &&
+                                    section.items.length > 0 && (
+                                      <ul className="text-gray-600 text-xs list-disc list-inside space-y-1">
+                                        {section.items.map((item, itemIndex) => (
+                                          <li key={itemIndex}>{item}</li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                      <div className="flex flex-col gap-3 mt-4">
+                        {formData.detailsLink && formData.detailsLink.trim() && (
+                          <a
+                            href={formData.detailsLink.trim()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[hsl(173,100%,25%)] text-center hover:text-[hsl(173,100%,20%)] font-semibold text-sm"
+                          >
+                            المزيد من التفاصيل
+                          </a>
+                        )}
+                        {formData.applyLink && formData.applyLink.trim() ? (
+                          <a
+                            href={formData.applyLink.trim()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block cursor-pointer bg-[hsl(173,100%,25%)] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[hsl(173,100%,35%)] transition-colors duration-300 text-center w-full"
+                          >
+                            تقديم طلب {formData.title || "التأشيرة"}
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            className="inline-block cursor-pointer bg-[hsl(173,100%,25%)] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[hsl(173,100%,35%)] transition-colors duration-300 text-center w-full"
+                          >
+                            تقديم طلب {formData.title || "التأشيرة"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {error && (
+              <div className="text-center text-red-600 bg-red-50 p-4 rounded">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-4 pt-4 border-t">
                 <button
                   type="button"
                   className="px-6 py-2 bg-gray-200 rounded hover:bg-gray-300 cursor-pointer"
-                  onClick={() => setShowForm(false)}
+                onClick={() => {
+                  setShowForm(false);
+                  setEditingVisa(null);
+                  resetForm();
+                }}
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="cursor-pointer px-6 py-2 rounded bg-[hsl(173,100%,25%)] text-white hover:bg-green-800"
+                className="cursor-pointer px-6 py-2 rounded bg-[hsl(173,100%,25%)] text-white hover:bg-[hsl(173,100%,35%)]"
                   disabled={actionLoading}
                 >
                   {actionLoading
@@ -565,7 +1210,6 @@ const AdminVisas = () => {
                 </button>
               </div>
             </form>
-          </div>
         </div>
       )}
     </AdminLayout>

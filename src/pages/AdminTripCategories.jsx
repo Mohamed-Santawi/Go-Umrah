@@ -67,7 +67,7 @@ const AdminTripCategories = () => {
       );
     } catch (err) {
       setError("فشل في تحميل الفئات.");
-      console.error(err);
+
     }
     setLoading(false);
   };
@@ -118,7 +118,7 @@ const AdminTripCategories = () => {
       }));
     } catch (err) {
       setError("فشل رفع الصورة. حاول مرة أخرى.");
-      console.error(err);
+
     }
     setUploading(false);
   };
@@ -128,7 +128,7 @@ const AdminTripCategories = () => {
       try {
         await deleteObject(ref(storage, formData.imagePath));
       } catch (err) {
-        console.error("Error deleting image:", err);
+
       }
     }
     setFormData((prev) => ({
@@ -187,7 +187,7 @@ const AdminTripCategories = () => {
         imageUrl: formData.imageUrl,
         imagePath: formData.imagePath,
         order: parseInt(formData.order),
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       };
       if (editingCategory) {
         await updateDoc(
@@ -198,7 +198,7 @@ const AdminTripCategories = () => {
       } else {
         await addDoc(collection(db, "categories"), {
           ...categoryData,
-          createdAt: new Date(),
+          createdAt: new Date().toISOString(),
         });
         setToast("تم إنشاء الفئة بنجاح!");
       }
@@ -207,7 +207,7 @@ const AdminTripCategories = () => {
       fetchCategories();
     } catch (err) {
       setError("فشل في حفظ الفئة.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -221,7 +221,7 @@ const AdminTripCategories = () => {
         try {
           await deleteObject(ref(storage, category.imagePath));
         } catch (storageError) {
-          console.error("Could not delete image from storage:", storageError);
+
         }
       }
       await deleteDoc(doc(db, "categories", category.id));
@@ -229,7 +229,7 @@ const AdminTripCategories = () => {
       setToast("تم حذف الفئة بنجاح!");
     } catch (err) {
       setError("فشل حذف الفئة.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -257,14 +257,14 @@ const AdminTripCategories = () => {
       for (const category of updatedCategories) {
         await updateDoc(doc(db, "categories", category.id), {
           order: category.order,
-          updatedAt: new Date(),
+          updatedAt: new Date().toISOString(),
         });
       }
       setCategories(updatedCategories);
       setToast("تم تغيير ترتيب الفئات بنجاح!");
     } catch (err) {
       setError("فشل في تغيير الترتيب.");
-      console.error(err);
+
     }
     setActionLoading(false);
   };
@@ -277,7 +277,9 @@ const AdminTripCategories = () => {
         </div>
       )}
       <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">فئات الرحلات</h1>
+        <h1 className="text-2xl font-bold text-[hsl(173,100%,25%)]">
+          فئات الرحلات
+        </h1>
         <button
           className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded-md cursor-pointer hover:bg-[hsl(173,100%,20%)] transition-colors"
           onClick={handleAdd}

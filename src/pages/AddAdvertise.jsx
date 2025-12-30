@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import ImageUploader from "../components/ImageUploader";
 import {
   FaBuilding,
@@ -68,7 +68,6 @@ const AddAdvertise = () => {
       }));
       setCustomFields(fieldsData);
     } catch (error) {
-      console.error("Error loading custom fields:", error);
     }
   };
 
@@ -150,12 +149,9 @@ const AddAdvertise = () => {
     }
 
     setIsSubmitting(true);
-    console.log("Starting advertisement submission...");
-
     try {
       // Upload images to Firebase Storage
       const uploadedImages = [];
-      console.log("Uploading images...");
       for (const image of images) {
         const storageRef = ref(
           storage,
@@ -168,7 +164,6 @@ const AddAdvertise = () => {
           url: downloadURL,
           type: image.file.type,
         });
-        console.log("Uploaded image:", image.name);
       }
 
       const advertiseData = {
@@ -182,14 +177,11 @@ const AddAdvertise = () => {
         updatedAt: serverTimestamp(),
         customFieldValues: customFieldValues, // Add custom fields to data
       };
-
-      console.log("Saving advertisement data:", advertiseData);
       await addDoc(collection(db, "advertisements"), advertiseData);
 
       alert("تم إرسال الإعلان بنجاح! سيتم مراجعته من قبل الإدارة.");
       navigate("/advertises");
     } catch (error) {
-      console.error("Error submitting advertisement:", error);
       alert("حدث خطأ أثناء إرسال الإعلان. يرجى المحاولة مرة أخرى.");
     } finally {
       setIsSubmitting(false);
@@ -474,9 +466,10 @@ const AddAdvertise = () => {
           </div>
         </div>
       </div>
-      <Footer />
+      
     </>
   );
 };
 
 export default AddAdvertise;
+

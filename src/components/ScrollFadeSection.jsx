@@ -44,7 +44,11 @@ const ScrollFadeSection = ({
       variants={containerVariants}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.3, margin: "-100px" }}
+      viewport={{
+        once: true,
+        amount: 0.1, // Reduced from 0.3 for better mobile detection
+        margin: "-50px" // Reduced from -100px for mobile screens
+      }}
       custom={delay}
       {...containerProps}
     >

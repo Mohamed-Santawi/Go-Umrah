@@ -20,7 +20,6 @@ const StoreOrderForm = ({ product, quantity, onOrderSubmit }) => {
 
       await onOrderSubmit(orderData);
     } catch (error) {
-      console.error("Error submitting store order:", error);
     } finally {
       setLoading(false);
     }

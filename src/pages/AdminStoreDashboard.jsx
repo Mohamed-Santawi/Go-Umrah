@@ -172,11 +172,17 @@ const AdminStoreDashboard = () => {
     title: "",
     description: "",
     price: "",
+    shippingPrice: "", // سعر الشحن
     image: "",
     rating: 0,
     badge: "",
     badgeType: "",
     link: "",
+    colors: [],
+    sizes: [],
+    customTextEnabled: false,
+    colorDisplayMethod: "baseImage", // "baseImage" or "multipleImages"
+    colorImages: {}, // Object mapping color names to image URLs
   });
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
@@ -244,7 +250,6 @@ const AdminStoreDashboard = () => {
       setEditingCategoryId(null);
     } catch (err) {
       setError("حدث خطأ أثناء حفظ الفئة. حاول مرة أخرى.");
-      console.error("Firestore save error:", err);
     }
   };
 
@@ -284,7 +289,11 @@ const AdminStoreDashboard = () => {
           ...newProduct,
           id: String(Date.now() + Math.random()),
           price: Number(newProduct.price),
+          shippingPrice: newProduct.shippingPrice ? Number(newProduct.shippingPrice) : undefined,
           rating: Number(newProduct.rating),
+          // Ensure colorImages is included
+          colorImages: newProduct.colorImages || {},
+          colorDisplayMethod: newProduct.colorDisplayMethod || "baseImage",
         },
       ],
     };
@@ -294,8 +303,14 @@ const AdminStoreDashboard = () => {
       title: "",
       description: "",
       price: "",
+      shippingPrice: "",
       image: "",
       rating: 0,
+      colors: [],
+      sizes: [],
+      customTextEnabled: false,
+      colorDisplayMethod: "baseImage",
+      colorImages: {},
     });
     setEditingProduct({});
   };
@@ -324,7 +339,11 @@ const AdminStoreDashboard = () => {
           ? {
               ...editingProduct,
               price: Number(editingProduct.price),
+              shippingPrice: editingProduct.shippingPrice ? Number(editingProduct.shippingPrice) : undefined,
               rating: Number(editingProduct.rating),
+              // Ensure colorImages and colorDisplayMethod are included
+              colorImages: editingProduct.colorImages || {},
+              colorDisplayMethod: editingProduct.colorDisplayMethod || "baseImage",
             }
           : p
       ),
@@ -813,6 +832,31 @@ const AdminStoreDashboard = () => {
                       : setNewProduct({ ...newProduct, price: e.target.value })
                   }
                 />
+                <label className="block mb-1">سعر الشحن (اختياري)</label>
+                <input
+                  type="number"
+                  className="w-full px-3 py-2 border rounded mb-2"
+                  placeholder="سعر الشحن"
+                  value={
+                    editingProduct.id
+                      ? editingProduct.shippingPrice || ""
+                      : newProduct.shippingPrice || ""
+                  }
+                  onChange={(e) =>
+                    editingProduct.id
+                      ? setEditingProduct({
+                          ...editingProduct,
+                          shippingPrice: e.target.value,
+                        })
+                      : setNewProduct({
+                          ...newProduct,
+                          shippingPrice: e.target.value,
+                        })
+                  }
+                />
+                <p className="text-xs text-gray-500 mb-2">
+                  إذا لم يتم تحديد سعر الشحن، سيتم استخدام السعر الافتراضي (20 ريال)
+                </p>
                 <label className="block mb-1">التقييم (0-5)</label>
                 <input
                   type="number"
@@ -854,7 +898,7 @@ const AdminStoreDashboard = () => {
                 <label className="block mb-1">نوع الشارة (اختياري)</label>
                 <input
                   type="text"
-                  className="w-full px-3 py-2 border rounded"
+                  className="w-full px-3 py-2 border rounded mb-2"
                   placeholder="نوع الشارة (اختياري)"
                   value={
                     editingProduct.id
@@ -873,6 +917,319 @@ const AdminStoreDashboard = () => {
                         })
                   }
                 />
+
+                {/* Colors Field */}
+                <div className="mb-4">
+                  <label className="block mb-2 font-semibold">الألوان المتاحة</label>
+                  <div className="space-y-2">
+                    {(editingProduct.id
+                      ? (Array.isArray(editingProduct.colors) ? editingProduct.colors : [])
+                      : (Array.isArray(newProduct.colors) ? newProduct.colors : [])
+                    ).map((color, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          className="flex-1 px-3 py-2 border rounded"
+                          placeholder="اسم اللون"
+                          value={color}
+                          onChange={(e) => {
+                            const colors = editingProduct.id
+                              ? [...(editingProduct.colors || [])]
+                              : [...(newProduct.colors || [])];
+                            colors[index] = e.target.value;
+                            if (editingProduct.id) {
+                              setEditingProduct({
+                                ...editingProduct,
+                                colors: colors,
+                              });
+                            } else {
+                              setNewProduct({ ...newProduct, colors: colors });
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const colors = editingProduct.id
+                              ? [...(editingProduct.colors || [])]
+                              : [...(newProduct.colors || [])];
+                            colors.splice(index, 1);
+                            if (editingProduct.id) {
+                              setEditingProduct({
+                                ...editingProduct,
+                                colors: colors,
+                              });
+                            } else {
+                              setNewProduct({ ...newProduct, colors: colors });
+                            }
+                          }}
+                          className="px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600 cursor-pointer"
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const colors = editingProduct.id
+                          ? [...(editingProduct.colors || [])]
+                          : [...(newProduct.colors || [])];
+                        colors.push("");
+                        if (editingProduct.id) {
+                          setEditingProduct({
+                            ...editingProduct,
+                            colors: colors,
+                          });
+                        } else {
+                          setNewProduct({ ...newProduct, colors: colors });
+                        }
+                      }}
+                      className="w-full px-4 py-2 bg-[hsl(173,100%,25%)] text-white rounded hover:bg-[hsl(173,100%,35%)] cursor-pointer"
+                    >
+                      إضافة لون
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sizes Field */}
+                <div className="mb-4">
+                  <label className="block mb-2 font-semibold">المقاسات المتاحة (اختياري)</label>
+                  <div className="space-y-2">
+                    {(editingProduct.id
+                      ? (Array.isArray(editingProduct.sizes) ? editingProduct.sizes : [])
+                      : (Array.isArray(newProduct.sizes) ? newProduct.sizes : [])
+                    ).map((size, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          className="flex-1 px-3 py-2 border rounded"
+                          placeholder="اسم المقاس"
+                          value={size}
+                          onChange={(e) => {
+                            const sizes = editingProduct.id
+                              ? [...(editingProduct.sizes || [])]
+                              : [...(newProduct.sizes || [])];
+                            sizes[index] = e.target.value;
+                            if (editingProduct.id) {
+                              setEditingProduct({
+                                ...editingProduct,
+                                sizes: sizes,
+                              });
+                            } else {
+                              setNewProduct({ ...newProduct, sizes: sizes });
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sizes = editingProduct.id
+                              ? [...(editingProduct.sizes || [])]
+                              : [...(newProduct.sizes || [])];
+                            sizes.splice(index, 1);
+                            if (editingProduct.id) {
+                              setEditingProduct({
+                                ...editingProduct,
+                                sizes: sizes,
+                              });
+                            } else {
+                              setNewProduct({ ...newProduct, sizes: sizes });
+                            }
+                          }}
+                          className="px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600 cursor-pointer"
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sizes = editingProduct.id
+                          ? [...(editingProduct.sizes || [])]
+                          : [...(newProduct.sizes || [])];
+                        sizes.push("");
+                        if (editingProduct.id) {
+                          setEditingProduct({
+                            ...editingProduct,
+                            sizes: sizes,
+                          });
+                        } else {
+                          setNewProduct({ ...newProduct, sizes: sizes });
+                        }
+                      }}
+                      className="w-full px-4 py-2 bg-[hsl(173,100%,25%)] text-white rounded hover:bg-[hsl(173,100%,35%)] cursor-pointer"
+                    >
+                      إضافة مقاس
+                    </button>
+                  </div>
+                </div>
+
+                {/* Color Display Method */}
+                <div className="mb-4">
+                  <label className="block mb-2 font-semibold">
+                    طريقة عرض الألوان
+                  </label>
+                  <select
+                    value={
+                      editingProduct.id
+                        ? editingProduct.colorDisplayMethod || "baseImage"
+                        : newProduct.colorDisplayMethod || "baseImage"
+                    }
+                    onChange={(e) =>
+                      editingProduct.id
+                        ? setEditingProduct({
+                            ...editingProduct,
+                            colorDisplayMethod: e.target.value,
+                          })
+                        : setNewProduct({
+                            ...newProduct,
+                            colorDisplayMethod: e.target.value,
+                          })
+                    }
+                    className="w-full px-3 py-2 border rounded mb-2"
+                  >
+                    <option value="baseImage">
+                      استخدام صورة أساسية مع تغيير الألوان تلقائياً
+                    </option>
+                    <option value="multipleImages">
+                      استخدام صور منفصلة لكل لون
+                    </option>
+                  </select>
+                  <p className="text-xs text-gray-500">
+                    اختر طريقة عرض الألوان: صورة أساسية واحدة مع تغيير الألوان، أو
+                    صور منفصلة لكل لون
+                  </p>
+                </div>
+
+                {/* Color Images (only show if multipleImages is selected) */}
+                {(editingProduct.id
+                  ? editingProduct.colorDisplayMethod === "multipleImages"
+                  : newProduct.colorDisplayMethod === "multipleImages") && (
+                  <div className="mb-4">
+                    <label className="block mb-2 font-semibold">
+                      صور الألوان (صورة لكل لون)
+                    </label>
+                    <div className="space-y-3">
+                      {(editingProduct.id
+                        ? Array.isArray(editingProduct.colors)
+                          ? editingProduct.colors
+                          : []
+                        : Array.isArray(newProduct.colors)
+                        ? newProduct.colors
+                        : []
+                      )
+                        .filter((color) => color && color.trim() !== "")
+                        .map((color, index) => (
+                          <div key={index} className="border rounded-lg p-3">
+                            <label className="block mb-2 text-sm font-medium">
+                              صورة للون: {color}
+                            </label>
+                            <ImageUploader
+                              images={
+                                (editingProduct.id
+                                  ? editingProduct.colorImages?.[color]
+                                  : newProduct.colorImages?.[color])
+                                  ? [
+                                      {
+                                        url:
+                                          editingProduct.id
+                                            ? editingProduct.colorImages[color]
+                                            : newProduct.colorImages[color],
+                                      },
+                                    ]
+                                  : []
+                              }
+                              onUpload={(e) => {
+                                const file = e.target.files[0];
+                                if (!file) return;
+                                const reader = new FileReader();
+                                reader.onload = (ev) => {
+                                  const colorImages = editingProduct.id
+                                    ? { ...(editingProduct.colorImages || {}) }
+                                    : { ...(newProduct.colorImages || {}) };
+                                  colorImages[color] = ev.target.result;
+                                  if (editingProduct.id) {
+                                    setEditingProduct({
+                                      ...editingProduct,
+                                      colorImages: colorImages,
+                                    });
+                                  } else {
+                                    setNewProduct({
+                                      ...newProduct,
+                                      colorImages: colorImages,
+                                    });
+                                  }
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                              onRemove={() => {
+                                const colorImages = editingProduct.id
+                                  ? { ...(editingProduct.colorImages || {}) }
+                                  : { ...(newProduct.colorImages || {}) };
+                                delete colorImages[color];
+                                if (editingProduct.id) {
+                                  setEditingProduct({
+                                    ...editingProduct,
+                                    colorImages: colorImages,
+                                  });
+                                } else {
+                                  setNewProduct({
+                                    ...newProduct,
+                                    colorImages: colorImages,
+                                  });
+                                }
+                              }}
+                              multiple={false}
+                              label={`اضغط أو اسحب صورة للون ${color} هنا`}
+                            />
+                          </div>
+                        ))}
+                      {((editingProduct.id
+                        ? Array.isArray(editingProduct.colors)
+                          ? editingProduct.colors
+                          : []
+                        : Array.isArray(newProduct.colors)
+                        ? newProduct.colors
+                        : []
+                      ).filter((color) => color && color.trim() !== "").length ===
+                        0 && (
+                        <p className="text-sm text-gray-500">
+                          يرجى إضافة الألوان أولاً لإضافة صور لكل لون
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Custom Text Enabled */}
+                <div className="flex items-center gap-2 mb-2">
+                  <input
+                    type="checkbox"
+                    id="customTextEnabled"
+                    checked={
+                      editingProduct.id
+                        ? editingProduct.customTextEnabled || false
+                        : newProduct.customTextEnabled || false
+                    }
+                    onChange={(e) =>
+                      editingProduct.id
+                        ? setEditingProduct({
+                            ...editingProduct,
+                            customTextEnabled: e.target.checked,
+                          })
+                        : setNewProduct({
+                            ...newProduct,
+                            customTextEnabled: e.target.checked,
+                          })
+                    }
+                    className="w-4 h-4"
+                  />
+                  <label htmlFor="customTextEnabled" className="text-sm">
+                    السماح للعميل بإضافة نص مخصص على المنتج (مثل القميص)
+                  </label>
+                </div>
               </div>
               <div className="flex gap-5">
                 <button

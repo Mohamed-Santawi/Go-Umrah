@@ -1,63 +1,17 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { updateProfile } from "firebase/auth";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
-import Hero from "../components/Hero";
-import FirebaseDebug from "../components/FirebaseDebug";
-import { FaEye, FaEyeSlash, FaChevronDown } from "react-icons/fa";
-// import loginHero from "../assets/islamic/login_hero.jpg";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
-  const [selectedCountryCode, setSelectedCountryCode] = useState("+966");
-  const [showCountryDropdown, setShowCountryDropdown] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { login, loginWithGoogle } = useAuth();
-
-  // Middle East and Gulf countries with their codes
-  const countryCodes = [
-    { code: "+966", country: "السعودية", flag: "🇸🇦" },
-    { code: "+971", country: "الإمارات", flag: "🇦🇪" },
-    { code: "+973", country: "البحرين", flag: "🇧🇭" },
-    { code: "+974", country: "قطر", flag: "🇶🇦" },
-    { code: "+965", country: "الكويت", flag: "🇰🇼" },
-    { code: "+968", country: "عمان", flag: "🇴🇲" },
-    { code: "+962", country: "الأردن", flag: "🇯🇴" },
-    { code: "+961", country: "لبنان", flag: "🇱🇧" },
-    { code: "+963", country: "سوريا", flag: "🇸🇾" },
-    { code: "+964", country: "العراق", flag: "🇮🇶" },
-    { code: "+20", country: "مصر", flag: "🇪🇬" },
-    { code: "+212", country: "المغرب", flag: "🇲🇦" },
-    { code: "+216", country: "تونس", flag: "🇹🇳" },
-    { code: "+213", country: "الجزائر", flag: "🇩🇿" },
-    { code: "+218", country: "ليبيا", flag: "🇱🇾" },
-    { code: "+249", country: "السودان", flag: "🇸🇩" },
-    { code: "+967", country: "اليمن", flag: "🇾🇪" },
-    { code: "+972", country: "فلسطين", flag: "🇵🇸" },
-  ];
-
-  // Phone number validation
-  const validatePhone = (phoneNumber) => {
-    // Remove all non-numeric characters
-    const cleanPhone = phoneNumber.replace(/\D/g, "");
-    // Check if it's a valid phone number (8-15 digits)
-    return cleanPhone.length >= 8 && cleanPhone.length <= 15;
-  };
-
-  // Handle phone input with numbers only
-  const handlePhoneChange = (e) => {
-    const value = e.target.value;
-    // Only allow numbers, spaces, and dashes
-    const cleanValue = value.replace(/[^\d\s-]/g, "");
-    setPhone(cleanValue);
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -73,35 +27,24 @@ const Login = () => {
       return;
     }
 
-    if (!phone.trim()) {
-      setError("يرجى إدخال رقم الهاتف");
-      return;
-    }
-
-    if (!validatePhone(phone)) {
-      setError("يرجى إدخال رقم هاتف صحيح");
-      return;
-    }
-
     try {
       setError("");
       setLoading(true);
-      const user = await login(email, password);
-
-      // Update user profile with phone number if provided
-      if (phone.trim() && user) {
-        const fullPhoneNumber = `${selectedCountryCode} ${phone.trim()}`;
-        await updateProfile(user, {
-          phoneNumber: fullPhoneNumber,
-          phone: fullPhoneNumber, // Also store as 'phone' for compatibility
-        });
-      }
-
+      await login(email, password);
       navigate("/home");
-    } catch {
-      setError(
-        "فشل تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور."
-      );
+    } catch (error) {
+
+      if (error.code === "auth/user-not-found") {
+        setError("البريد الإلكتروني غير مسجل");
+      } else if (error.code === "auth/wrong-password") {
+        setError("كلمة المرور غير صحيحة");
+      } else if (error.code === "auth/invalid-email") {
+        setError("البريد الإلكتروني غير صحيح");
+      } else {
+        setError(
+          "فشل تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -114,7 +57,6 @@ const Login = () => {
       await loginWithGoogle();
       navigate("/home");
     } catch (error) {
-      console.error("Google login error:", error);
 
       // Check for specific OAuth domain error
       if (
@@ -143,15 +85,6 @@ const Login = () => {
     }
   };
 
-  const toggleCountryDropdown = () => {
-    setShowCountryDropdown(!showCountryDropdown);
-  };
-
-  const selectCountryCode = (code) => {
-    setSelectedCountryCode(code);
-    setShowCountryDropdown(false);
-  };
-
   return (
     <>
       <Header />
@@ -169,7 +102,7 @@ const Login = () => {
                   htmlFor="email"
                   className="block text-sm font-medium text-gray-700"
                 >
-                  البريد الإلكتروني
+                  البريد الإلكتروني <span className="text-red-500">*</span>
                 </label>
                 <div className="mt-1">
                   <input
@@ -187,78 +120,10 @@ const Login = () => {
 
               <div>
                 <label
-                  htmlFor="phone"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  رقم الهاتف <span className="text-red-500">*</span>
-                </label>
-                <div className="mt-1 flex">
-                  {/* Country Code Dropdown */}
-                  <div className="relative flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={toggleCountryDropdown}
-                      className="flex items-center justify-between w-24 px-3 py-2 border border-r-0 border-gray-300 rounded-l-md bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-[hsl(173,100%,25%)] focus:border-[hsl(173,100%,25%)]"
-                    >
-                      <span className="flex items-center gap-1">
-                        <span>
-                          {
-                            countryCodes.find(
-                              (c) => c.code === selectedCountryCode
-                            )?.flag
-                          }
-                        </span>
-                        <span className="hidden sm:inline">
-                          {selectedCountryCode}
-                        </span>
-                      </span>
-                      <FaChevronDown className="h-3 w-3 text-gray-400" />
-                    </button>
-
-                    {showCountryDropdown && (
-                      <div className="absolute z-10 mt-1 w-64 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                        {countryCodes.map((country) => (
-                          <button
-                            key={country.code}
-                            type="button"
-                            onClick={() => selectCountryCode(country.code)}
-                            className="w-full px-3 py-2 text-left hover:bg-gray-100 flex items-center gap-2"
-                          >
-                            <span>{country.flag}</span>
-                            <span className="text-sm">{country.country}</span>
-                            <span className="text-sm text-gray-500 ml-auto">
-                              {country.code}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Phone Input */}
-                  <input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    required
-                    value={phone}
-                    onChange={handlePhoneChange}
-                    placeholder="50 123 4567"
-                    className="appearance-none block flex-1 px-3 py-2 border border-gray-300 rounded-r-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[hsl(173,100%,25%)] focus:border-[hsl(173,100%,25%)] sm:text-sm"
-                  />
-                </div>
-                <p className="mt-1 text-xs text-gray-500">
-                  مثال: {selectedCountryCode} 50 123 4567
-                </p>
-              </div>
-
-              <div>
-                <label
                   htmlFor="password"
                   className="block text-sm font-medium text-gray-700"
                 >
-                  كلمة المرور
+                  كلمة المرور <span className="text-red-500">*</span>
                 </label>
                 <div className="mt-1 relative">
                   <input
@@ -337,14 +202,8 @@ const Login = () => {
               </div>
             </div>
           </div>
-
-          {/* Debug component - remove after fixing the issue */}
-          <div className="mt-6">
-            <FirebaseDebug />
-          </div>
         </div>
       </div>
-      <Footer />
     </>
   );
 };

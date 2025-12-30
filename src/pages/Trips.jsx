@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import tripsHero from "../assets/islamic/trips_hero.jpg";
 import Hero from "../components/Hero";
 import { db } from "../firebase/config";
@@ -40,7 +40,6 @@ const Trips = () => {
         );
       } catch (err) {
         setError("فشل في تحميل فئات الرحلات");
-        console.error(err);
       } finally {
         setLoading(false);
       }
@@ -356,9 +355,9 @@ const Trips = () => {
         </div>
       </section>
 
-      <Footer />
     </>
   );
 };
 
 export default Trips;
+

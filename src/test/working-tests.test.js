@@ -146,7 +146,6 @@ describe("Go Umrah - Working Tests Suite", () => {
 
         invalidEmails.forEach(email => {
           const result = validateEmail(email)
-          console.log(`Testing email: "${email}" -> ${result}`)
           expect(result).toBe(false)
         })
       })

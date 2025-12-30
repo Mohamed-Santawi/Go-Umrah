@@ -14,6 +14,12 @@ import {
 import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
 import { getPhoneNumber, getCustomerName, getCustomerEmail, formatPhoneNumber } from "../utils/userProfileUtils";
+import { formatGregorianDateTime } from "../utils/dateTimeUtils";
+import { generateOrderId, calculateCreationOrder } from "../utils/orderUtils";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase/config";
+import { useLocation } from "react-router-dom";
 
 const AdminVisaPayments = () => {
   const [visaApplications, setVisaApplications] = useState([]);
@@ -32,7 +38,7 @@ const AdminVisaPayments = () => {
       (doc) => {
         if (doc.exists() && doc.data().rate) {
           const rate = doc.data().rate;
-          console.log("Exchange rate updated from Firestore:", rate);
+
           setExchangeRate(rate);
         } else {
           // If no settings document exists, create it with default rate
@@ -41,15 +47,15 @@ const AdminVisaPayments = () => {
             updatedAt: new Date().toISOString(),
           })
             .then(() => {
-              console.log("Created default exchange rate settings");
+
             })
             .catch((err) => {
-              console.error("Error creating default exchange rate:", err);
+
             });
         }
       },
       (error) => {
-        console.error("Error listening to exchange rate changes:", error);
+
       }
     );
 
@@ -71,14 +77,34 @@ const AdminVisaPayments = () => {
   ];
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!currentUser || currentUser.email !== "taw3iaaa@gmail.com") {
-      navigate("/admin/login");
-      return;
-    }
-    fetchVisaApplications();
-  }, [currentUser, navigate]);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch data
+      fetchVisaApplications();
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname]);
 
   const fetchVisaApplications = async () => {
     try {
@@ -108,13 +134,31 @@ const AdminVisaPayments = () => {
           return dateB - dateA;
         });
 
-      console.log("Fetched visa applications:", applicationsData);
-      if (applicationsData.length === 0) {
-        console.log("No completed visa applications found in the collection");
+      // Calculate creation order and generate order IDs
+      // Visa applications are in visaApplications collection
+      const allVisaApplications = applicationsData;
+      const applicationsWithOrderId = applicationsData.map((application) => {
+        const creationOrder = calculateCreationOrder(application.id, allVisaApplications);
+        const orderId = generateOrderId(
+          {
+            ...application,
+            productType: "visa",
+          },
+          creationOrder
+        );
+        return {
+          ...application,
+          creationOrder,
+          orderId,
+        };
+      });
+
+      if (applicationsWithOrderId.length === 0) {
+
       }
-      setVisaApplications(applicationsData);
+      setVisaApplications(applicationsWithOrderId);
     } catch (err) {
-      console.error("Error fetching visa applications:", err);
+
       setError("حدث خطأ في تحميل البيانات");
     } finally {
       setLoading(false);
@@ -123,11 +167,6 @@ const AdminVisaPayments = () => {
 
   const handleStatusChange = async (applicationId, newStatus, type) => {
     try {
-      console.log("Updating visa application status:", {
-        applicationId,
-        newStatus,
-        type,
-      });
 
       const applicationRef = doc(db, "visaApplications", applicationId);
       const updateField =
@@ -136,7 +175,7 @@ const AdminVisaPayments = () => {
       // Get the current application data
       const application = visaApplications.find((a) => a.id === applicationId);
       if (!application) {
-        console.error("Visa application not found:", applicationId);
+
         return;
       }
 
@@ -155,8 +194,6 @@ const AdminVisaPayments = () => {
         updateData.applicationStatus = "approved";
       }
 
-      console.log("Updating visa application with data:", updateData);
-
       // Update Firestore
       await updateDoc(applicationRef, updateData);
 
@@ -172,10 +209,6 @@ const AdminVisaPayments = () => {
                 }Status`]: undefined,
               }
             : a
-        );
-        console.log(
-          "Updated visa application state:",
-          updatedApplications.find((a) => a.id === applicationId)
         );
         return updatedApplications;
       });
@@ -195,7 +228,7 @@ const AdminVisaPayments = () => {
       // Refresh the data
       await fetchVisaApplications();
     } catch (err) {
-      console.error("Error updating visa application status:", err);
+
       setError("حدث خطأ في تحديث الحالة");
     }
   };
@@ -213,7 +246,7 @@ const AdminVisaPayments = () => {
           )
         );
       } catch (err) {
-        console.error("Error deleting visa application:", err);
+
         setError("حدث خطأ في حذف الطلب");
       }
     }
@@ -293,7 +326,7 @@ const AdminVisaPayments = () => {
                   <th className="py-3 px-4 text-right">اسم العميل</th>
                   <th className="py-3 px-4 text-right">رقم الهاتف</th>
                   <th className="py-3 px-4 text-right">نوع التأشيرة</th>
-                  <th className="py-3 px-4 text-right">تاريخ الطلب</th>
+                  <th className="py-3 px-4 text-right">التاريخ</th>
                   <th className="py-3 px-4 text-right">صورة الإيصال</th>
                   <th className="py-3 px-4 text-right">حالة الطلب</th>
                   <th className="py-3 px-4 text-right">حالة الدفع</th>
@@ -303,7 +336,11 @@ const AdminVisaPayments = () => {
               <tbody className="divide-y divide-gray-100">
                 {visaApplications.map((application) => (
                   <tr key={application.id} className="hover:bg-gray-50">
-                    <td className="py-3 px-4 text-sm">{application.id}</td>
+                    <td className="py-3 px-4 text-sm">
+                      <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">
+                        {application.orderId || "غير محدد"}
+                      </span>
+                    </td>
                     <td className="py-3 px-4 relative group text-sm">
                       <div className="flex items-center">
                         <span>{getCustomerName(application)}</span>
@@ -341,9 +378,21 @@ const AdminVisaPayments = () => {
                       {application.visaTitle}
                     </td>
                     <td className="py-3 px-4 text-sm">
-                      {new Date(application.createdAt).toLocaleDateString(
-                        "ar-SA"
-                      )}
+                      {(() => {
+                        const { date, time } = formatGregorianDateTime(
+                          application.createdAt || application.updatedAt
+                        );
+                        return (
+                          <div className="flex flex-col leading-tight">
+                            <span className="font-medium text-gray-800">
+                              {date}
+                            </span>
+                            <span className="text-xs text-gray-500" dir="ltr">
+                              {time}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-4 text-sm min-w-[150px]">
                       {application.receiptImage ? (
@@ -379,10 +428,7 @@ const AdminVisaPayments = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new visa application status:",
-                              newStatus
-                            );
+
                             setVisaApplications((prevApplications) =>
                               prevApplications.map((a) =>
                                 a.id === application.id
@@ -439,10 +485,7 @@ const AdminVisaPayments = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new visa payment status:",
-                              newStatus
-                            );
+
                             setVisaApplications((prevApplications) =>
                               prevApplications.map((a) =>
                                 a.id === application.id

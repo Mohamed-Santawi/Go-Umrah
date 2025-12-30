@@ -85,13 +85,12 @@ const AdminBookingsTransfers = () => {
           return dateB - dateA;
         });
 
-      console.log("Fetched Umrah trip bookings:", bookingsData);
       if (bookingsData.length === 0) {
-        console.log("No completed Umrah trip bookings found in the collection");
+
       }
       setBookings(bookingsData);
     } catch (err) {
-      console.error("Error fetching bookings:", err);
+
       setError("حدث خطأ في تحميل البيانات");
     } finally {
       setLoading(false);
@@ -100,7 +99,7 @@ const AdminBookingsTransfers = () => {
 
   const handleStatusChange = async (bookingId, newStatus, type) => {
     try {
-      console.log("Updating status:", { bookingId, newStatus, type }); // Add logging
+      ; // Add logging
 
       const bookingRef = doc(db, "bookings", bookingId);
       const updateField = type === "order" ? "orderStatus" : "paymentStatus";
@@ -108,7 +107,7 @@ const AdminBookingsTransfers = () => {
       // Get the current booking data
       const booking = bookings.find((b) => b.id === bookingId);
       if (!booking) {
-        console.error("Booking not found:", bookingId);
+
         return;
       }
 
@@ -127,7 +126,7 @@ const AdminBookingsTransfers = () => {
         updateData.orderStatus = "completed";
       }
 
-      console.log("Updating with data:", updateData); // Add logging
+      ; // Add logging
 
       // Update Firestore
       await updateDoc(bookingRef, updateData);
@@ -144,10 +143,6 @@ const AdminBookingsTransfers = () => {
               }
             : b
         );
-        console.log(
-          "Updated booking state:",
-          updatedBookings.find((b) => b.id === bookingId)
-        ); // Add logging
         return updatedBookings;
       });
 
@@ -166,7 +161,7 @@ const AdminBookingsTransfers = () => {
       // Refresh the data
       await fetchBookings();
     } catch (err) {
-      console.error("Error updating status:", err);
+
       setError("حدث خطأ في تحديث الحالة");
     }
   };
@@ -182,7 +177,7 @@ const AdminBookingsTransfers = () => {
           prevBookings.filter((booking) => booking.id !== bookingId)
         );
       } catch (err) {
-        console.error("Error deleting booking:", err);
+
         setError("حدث خطأ في حذف الطلب");
       }
     }
@@ -359,10 +354,7 @@ const AdminBookingsTransfers = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new order status:",
-                              newStatus
-                            );
+
                             setBookings((prevBookings) =>
                               prevBookings.map((b) =>
                                 b.id === booking.id
@@ -417,10 +409,7 @@ const AdminBookingsTransfers = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new payment status:",
-                              newStatus
-                            );
+
                             setBookings((prevBookings) =>
                               prevBookings.map((b) =>
                                 b.id === booking.id

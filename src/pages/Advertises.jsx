@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import {
   FaSearch,
   FaBuilding,
@@ -61,7 +61,6 @@ const Advertises = () => {
         .filter((ad) => ad.status === "approved"); // Filter client-side
       setAdvertisements(ads);
     } catch (error) {
-      console.error("Error loading advertisements:", error);
       setAdvertisements([]);
     } finally {
       setLoading(false);
@@ -81,7 +80,6 @@ const Advertises = () => {
       });
       setCustomFields(fields);
     } catch (error) {
-      console.error("Error loading custom fields:", error);
     }
   };
 
@@ -134,7 +132,7 @@ const Advertises = () => {
             </div>
           </div>
         </div>
-        <Footer />
+        
       </>
     );
   }
@@ -426,9 +424,9 @@ const Advertises = () => {
         </div>
       )}
 
-      <Footer />
     </>
   );
 };
 
 export default Advertises;
+

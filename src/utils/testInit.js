@@ -48,10 +48,8 @@ const DEFAULT_TRIP_FIELDS = [
 // Initialize fields
 setFormFields("trip", { fields: DEFAULT_TRIP_FIELDS })
   .then(() => {
-    console.log("✅ Trip fields initialized successfully!");
     alert("تم تهيئة الحقول بنجاح!");
   })
   .catch((error) => {
-    console.error("❌ Error initializing fields:", error);
     alert("حدث خطأ في التهيئة: " + error.message);
   });

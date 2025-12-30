@@ -55,20 +55,14 @@ const SingleImageUploader = ({
 
       // Get download URL
       const downloadURL = await getDownloadURL(storageRef);
-      console.log("Successfully got download URL:", downloadURL);
-
       // Call the callback with the URL
       if (typeof onImageUpload === "function") {
-        console.log("Calling onImageUpload with URL:", downloadURL);
         await onImageUpload(downloadURL);
-        console.log("onImageUpload callback completed");
       } else {
-        console.warn("onImageUpload is not a function:", onImageUpload);
       }
 
       setUploadSuccess(true);
     } catch (err) {
-      console.error("Upload error:", err);
       setError("فشل رفع الصورة. حاول مرة أخرى.");
       setUploadSuccess(false);
     } finally {
@@ -86,7 +80,6 @@ const SingleImageUploader = ({
           await deleteObject(storageRef);
         }
       } catch (err) {
-        console.error("Error deleting image:", err);
       }
     }
     onImageUpload("");

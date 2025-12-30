@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword, onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase/config";
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+import { hasAdminAccess } from "../utils/adminAuth";
 
 const ADMIN_EMAIL = "taw3iaaa@gmail.com";
 
@@ -15,9 +16,12 @@ const AdminLogin = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user && user.email === ADMIN_EMAIL) {
-        navigate("/admin/dashboard");
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const hasAccess = await hasAdminAccess(user);
+        if (hasAccess) {
+          navigate("/admin/dashboard");
+        }
       }
     });
     return () => unsubscribe();
@@ -33,14 +37,25 @@ const AdminLogin = () => {
         email,
         password
       );
-      if (userCredential.user.email === ADMIN_EMAIL) {
+
+      // Check if user is admin or team member
+      const hasAccess = await hasAdminAccess(userCredential.user);
+      if (hasAccess) {
         navigate("/admin/dashboard");
       } else {
-        setError("هذا الحساب ليس حساب الأدمن.");
+        setError("هذا الحساب ليس لديه صلاحية للوصول إلى لوحة التحكم.");
+        // Sign out the user if they don't have access
+        await auth.signOut();
       }
     } catch (error) {
       console.error("Login error:", error);
-      setError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+      if (error.code === "auth/user-not-found" || error.code === "auth/wrong-password") {
+        setError("البريد الإلكتروني أو كلمة المرور غير صحيحة.");
+      } else if (error.code === "auth/invalid-email") {
+        setError("البريد الإلكتروني غير صحيح.");
+      } else {
+        setError("حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.");
+      }
     }
     setLoading(false);
   };

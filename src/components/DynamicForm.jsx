@@ -11,7 +11,7 @@ const DynamicForm = ({
   onSubmit,
   loading = false,
   submitText = "إرسال",
-  showSubmitButton = true
+  showSubmitButton = true,
 }) => {
   const [fields, setFields] = useState([]);
   const [adminFieldValues, setAdminFieldValues] = useState([]);
@@ -37,9 +37,7 @@ const DynamicForm = ({
       // Load admin field values for this category
       const adminValues = await getActiveAdminFieldValues(category);
       setAdminFieldValues(adminValues);
-
     } catch (error) {
-      console.error("Error loading form fields:", error);
     } finally {
       setFormLoading(false);
     }
@@ -69,9 +67,7 @@ const DynamicForm = ({
           <div className="text-sm text-gray-600 mb-1">
             {field.label} (حقل المدير)
           </div>
-          <div className="text-gray-500 italic">
-            سيتم ملؤه من قبل المدير
-          </div>
+          <div className="text-gray-500 italic">سيتم ملؤه من قبل المدير</div>
         </div>
       );
     }
@@ -196,7 +192,7 @@ const DynamicForm = ({
                     const currentValues = Array.isArray(value) ? value : [];
                     const newValues = e.target.checked
                       ? [...currentValues, option.label]
-                      : currentValues.filter(v => v !== option.label);
+                      : currentValues.filter((v) => v !== option.label);
                     handleFieldChange(fieldId, newValues);
                   }}
                 />
@@ -220,11 +216,21 @@ const DynamicForm = ({
 
       case "file":
         return (
-          <input
-            type="file"
-            onChange={(e) => handleFieldChange(fieldId, e.target.files)}
-            className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:outline-none"
-            required={field.required}
+          <ImageUploader
+            images={
+              Array.isArray(value)
+                ? value.map((file) => ({ url: URL.createObjectURL(file) }))
+                : []
+            }
+            onUpload={(e) =>
+              handleFieldChange(fieldId, Array.from(e.target.files))
+            }
+            onRemove={() => handleFieldChange(fieldId, [])}
+            onReorder={() => {}}
+            uploading={false}
+            multiple={true}
+            label={field.placeholder || "اضغط أو اسحب الملفات هنا للرفع"}
+            accept="*/*"
           />
         );
 
@@ -279,7 +285,10 @@ const DynamicForm = ({
           </h3>
           <div className="space-y-2">
             {adminFieldValues.map((valueEntry, index) => (
-              <div key={valueEntry.id || index} className="bg-white p-3 rounded border">
+              <div
+                key={valueEntry.id || index}
+                className="bg-white p-3 rounded border"
+              >
                 <div className="text-sm text-gray-500 mb-2">
                   {new Date(valueEntry.createdAt).toLocaleDateString("ar-SA")}
                 </div>
@@ -316,9 +325,7 @@ const DynamicForm = ({
       {content}
     </form>
   ) : (
-    <div className="space-y-5">
-      {content}
-    </div>
+    <div className="space-y-5">{content}</div>
   );
 };
 

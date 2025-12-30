@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { updateEmail, EmailAuthProvider } from "firebase/auth";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "../firebase/config";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 
 const EditProfile = () => {
@@ -79,7 +81,7 @@ const EditProfile = () => {
     };
 
     setDebugInfo(debugData);
-    console.log("Firebase Auth Debug Info:", debugData);
+
     return debugData;
   };
 
@@ -88,17 +90,6 @@ const EditProfile = () => {
       navigate("/login");
       return;
     }
-
-    // Debug: Log current user data
-    console.log("EditProfile - Current User Data:", {
-      uid: currentUser.uid,
-      displayName: currentUser.displayName,
-      email: currentUser.email,
-      phoneNumber: currentUser.phoneNumber,
-      phone: currentUser.phone,
-      allProperties: Object.keys(currentUser),
-      fullUser: currentUser,
-    });
 
     // Parse phone number to separate country code and phone
     const fullPhone = currentUser.phoneNumber || currentUser.phone || "";
@@ -120,12 +111,6 @@ const EditProfile = () => {
       email: currentUser.email || "",
       countryCode: countryCode,
       phone: phoneNumber,
-    });
-
-    console.log("EditProfile - Form Data Set:", {
-      displayName: currentUser.displayName || "",
-      email: currentUser.email || "",
-      phone: currentUser.phoneNumber || currentUser.phone || "",
     });
 
     // Run Firebase Auth debug check
@@ -191,9 +176,29 @@ const EditProfile = () => {
         phone: fullPhoneNumber,
       });
 
+      // Update Firestore user document with the new phone number
+      if (fullPhoneNumber) {
+        try {
+          const userRef = doc(db, "users", currentUser.uid);
+          await updateDoc(userRef, {
+            phoneNumber: fullPhoneNumber,
+            phone: fullPhoneNumber,
+            updatedAt: new Date().toISOString(),
+          });
+
+        } catch (firestoreError) {
+
+          // Don't fail the entire update if Firestore update fails
+        }
+      }
+
       // Update email if changed
       if (formData.email !== currentUser.email) {
-        await updateEmail(currentUser, formData.email.trim());
+        // Get the actual Firebase Auth user for email update
+        const { auth } = await import("../firebase/config");
+        if (auth.currentUser) {
+          await updateEmail(auth.currentUser, formData.email.trim());
+        }
       }
 
       setSuccess("تم تحديث الملف الشخصي بنجاح");
@@ -203,7 +208,7 @@ const EditProfile = () => {
         window.location.reload();
       }, 2000);
     } catch (error) {
-      console.error("Error updating profile:", error);
+
       if (error.code === "auth/requires-recent-login") {
         setError("يرجى إعادة تسجيل الدخول لتحديث البريد الإلكتروني");
       } else {
@@ -238,28 +243,22 @@ const EditProfile = () => {
       setSuccess("");
       setLoading(true);
 
-      console.log("Attempting working password change method...");
-
       // Import Firebase Auth functions dynamically
       const { signInWithEmailAndPassword, updatePassword, signOut } =
         await import("firebase/auth");
       const { auth } = await import("../firebase/config");
 
       // First, verify the current password by signing in
-      console.log("Verifying current password...");
+
       const userCredential = await signInWithEmailAndPassword(
         auth,
         currentUser.email,
         currentPassword
       );
 
-      console.log("Current password verified successfully");
-
       // Now update the password using the authenticated user
-      console.log("Updating password...");
-      await updatePassword(userCredential.user, newPassword);
 
-      console.log("Password updated successfully!");
+      await updatePassword(userCredential.user, newPassword);
 
       // Sign out the user so they can sign in with the new password
       await signOut(auth);
@@ -280,7 +279,6 @@ const EditProfile = () => {
         navigate("/login");
       }, 3000);
     } catch (error) {
-      console.error("Password change error:", error);
 
       // Handle specific Firebase Auth errors
       if (error.code === "auth/invalid-credential") {
@@ -564,7 +562,6 @@ const EditProfile = () => {
           </div>
         </div>
       </div>
-      <Footer />
     </>
   );
 };

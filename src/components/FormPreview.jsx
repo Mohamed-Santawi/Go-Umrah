@@ -36,9 +36,6 @@ const FormPreview = ({
           const visaFields = querySnapshot.docs
             .map((doc) => ({ id: doc.id, ...doc.data() }))
             .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
-
-          console.log("Loaded visa fields from Firestore:", visaFields);
-
           // Deduplicate by label
           const seen = new Set();
           const unique = [];
@@ -135,13 +132,8 @@ const FormPreview = ({
               },
             ];
             allFields = [...defaultVisaFields, ...customFields];
-            console.log(
-              "Using default visa fields for preview:",
-              defaultVisaFields
-            );
           }
         } catch (visaError) {
-          console.error("Error loading visa fields:", visaError);
           // Add default fields as fallback
           const defaultVisaFields = [
             {
@@ -263,7 +255,6 @@ const FormPreview = ({
       });
       setFormValues(initialValues);
     } catch (error) {
-      console.error("Error loading form data:", error);
     } finally {
       setFormLoading(false);
     }
@@ -275,10 +266,6 @@ const FormPreview = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log("FormPreview - Form submitted with values:", formValues);
-    console.log("FormPreview - All fields:", fields);
-    console.log("FormPreview - Admin field values:", adminFieldValues);
-
     // Show success message without actually submitting
     alert("تم إرسال النموذج بنجاح! هذه مجرد معاينة للنموذج.");
 
@@ -301,9 +288,12 @@ const FormPreview = ({
       if (adminValue) {
         // Special handling for admin buttons
         if (field.type === "admin_button") {
-          const buttonText = adminValue.values[fieldId] || field.buttonText || field.label;
-          const buttonUrl = adminValue.values[`${fieldId}_url`] || field.buttonUrl;
-          const isDisabled = adminValue.values[`${fieldId}_disabled`] || field.disabled;
+          const buttonText =
+            adminValue.values[fieldId] || field.buttonText || field.label;
+          const buttonUrl =
+            adminValue.values[`${fieldId}_url`] || field.buttonUrl;
+          const isDisabled =
+            adminValue.values[`${fieldId}_disabled`] || field.disabled;
 
           return (
             <div className="bg-green-50 p-3 rounded-md border border-green-200">
@@ -497,11 +487,21 @@ const FormPreview = ({
 
       case "file":
         return (
-          <input
-            type="file"
-            onChange={(e) => handleFieldChange(fieldId, e.target.files)}
-            className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:outline-none"
-            required={field.required}
+          <ImageUploader
+            images={
+              Array.isArray(value)
+                ? value.map((file) => ({ url: URL.createObjectURL(file) }))
+                : []
+            }
+            onUpload={(e) =>
+              handleFieldChange(fieldId, Array.from(e.target.files))
+            }
+            onRemove={() => handleFieldChange(fieldId, [])}
+            onReorder={() => {}}
+            uploading={false}
+            multiple={true}
+            label={field.placeholder || "اضغط أو اسحب الملفات هنا للرفع"}
+            accept="*/*"
           />
         );
 

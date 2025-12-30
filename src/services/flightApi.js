@@ -9,12 +9,9 @@ import {
   doc,
   updateDoc,
   deleteDoc,
+  getDoc,
 } from "firebase/firestore";
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-} from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 // Collection name for flight bookings (using main bookings collection)
 const FLIGHTS_COLLECTION = "bookings";
@@ -27,7 +24,7 @@ const uploadFile = async (file, path) => {
     const downloadURL = await getDownloadURL(snapshot.ref);
     return downloadURL;
   } catch (error) {
-    console.error("Error uploading file:", error);
+
     throw error;
   }
 };
@@ -45,7 +42,7 @@ export const saveFlightBooking = async (bookingData) => {
     });
     return { success: true, id: docRef.id };
   } catch (error) {
-    console.error("Error saving flight booking:", error);
+
     throw error;
   }
 };
@@ -72,7 +69,7 @@ export const saveFlightSearch = async (searchData, userData) => {
             uploadedAt: new Date().toISOString(),
           };
         } catch (uploadError) {
-          console.error(`Error uploading file ${key}:`, uploadError);
+
           // Keep file info even if upload fails
           processedData[key] = {
             name: value.name,
@@ -84,22 +81,133 @@ export const saveFlightSearch = async (searchData, userData) => {
       }
     }
 
-    const docRef = await addDoc(collection(db, FLIGHTS_COLLECTION), {
+    // Extract user name and phone from form data if provided
+    // Check for common field names for name and phone
+    let userNameFromForm = "";
+    let userPhoneFromForm = "";
+    let userEmailFromForm = "";
+
+    // Search for name field in form data (check common Arabic labels)
+    const nameFieldKeys = [
+      "اسم المسافر",
+      "اسم المستخدم",
+      "الاسم",
+      "userName",
+      "name",
+    ];
+    for (const key of nameFieldKeys) {
+      if (processedData[key] && processedData[key].trim() !== "") {
+        userNameFromForm = processedData[key];
+        break;
+      }
+    }
+
+    // Search for phone field in form data (check common Arabic labels)
+    const phoneFieldKeys = [
+      "رقم الجوال",
+      "رقم الهاتف",
+      "الهاتف",
+      "userPhone",
+      "phone",
+      "phoneNumber",
+    ];
+    for (const key of phoneFieldKeys) {
+      if (processedData[key] && processedData[key].trim() !== "") {
+        userPhoneFromForm = processedData[key];
+        break;
+      }
+    }
+
+    // Search for email field in form data
+    const emailFieldKeys = [
+      "البريد الإلكتروني",
+      "الإيميل",
+      "userEmail",
+      "email",
+    ];
+    for (const key of emailFieldKeys) {
+      if (processedData[key] && processedData[key].trim() !== "") {
+        userEmailFromForm = processedData[key];
+        break;
+      }
+    }
+
+    // Get affiliate information from localStorage first (for offline support), then try Firestore
+    let affiliateId = null;
+    let affiliateCode = null;
+
+    // First, try localStorage (works offline)
+    if (typeof window !== "undefined") {
+      affiliateCode = localStorage.getItem("affiliateCode");
+      affiliateId = localStorage.getItem("affiliateId");
+    }
+
+    // Then try to get from Firestore (if online)
+    try {
+      if (userData?.uid) {
+        // For authenticated users, get from user document
+        const userRef = doc(db, "users", userData.uid);
+        const userSnap = await getDoc(userRef);
+        if (userSnap.exists()) {
+          const userDocData = userSnap.data();
+          // Use Firestore data if available, otherwise keep localStorage data
+          affiliateId = userDocData.affiliateId || affiliateId;
+          affiliateCode = userDocData.affiliateCode || affiliateCode;
+        }
+      } else {
+        // For guest users, get from session document
+        const sessionId = typeof window !== "undefined" ? localStorage.getItem("guestSessionId") : null;
+        if (sessionId) {
+          const sessionRef = doc(db, "guestSessions", sessionId);
+          const sessionSnap = await getDoc(sessionRef);
+          if (sessionSnap.exists()) {
+            const sessionData = sessionSnap.data();
+            // Use Firestore data if available, otherwise keep localStorage data
+            affiliateId = sessionData.affiliateId || affiliateId;
+            affiliateCode = sessionData.affiliateCode || affiliateCode;
+          }
+        }
+      }
+    } catch (affiliateError) {
+      console.error("Error fetching affiliate information from Firestore:", affiliateError);
+      // Continue with localStorage data if Firestore fails (offline mode)
+    }
+
+    const bookingData = {
       ...processedData,
       productType: "flight_search",
       orderStatus: "pending",
       paymentStatus: "unpaid",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      // User details
-      userName: userData?.displayName || userData?.userName || "",
-      userEmail: userData?.email || userData?.userEmail || "",
-      userPhone: userData?.phoneNumber || userData?.userPhone || "",
+      // User details - prioritize form data over userData
+      userName:
+        userNameFromForm ||
+        userData?.displayName ||
+        userData?.userName ||
+        "",
+      userEmail:
+        userEmailFromForm || userData?.email || userData?.userEmail || "",
+      userPhone:
+        userPhoneFromForm ||
+        userData?.phoneNumber ||
+        userData?.userPhone ||
+        "",
       userId: userData?.uid || "",
-    });
+    };
+
+    // Add affiliate tracking if available
+    if (affiliateId) {
+      bookingData.affiliateId = affiliateId;
+    }
+    if (affiliateCode) {
+      bookingData.affiliateCode = affiliateCode;
+    }
+
+    const docRef = await addDoc(collection(db, FLIGHTS_COLLECTION), bookingData);
     return { success: true, id: docRef.id };
   } catch (error) {
-    console.error("Error saving flight search:", error);
+
     throw error;
   }
 };
@@ -121,7 +229,7 @@ export const getAllFlightBookings = async () => {
     });
     return bookings;
   } catch (error) {
-    console.error("Error getting flight bookings:", error);
+
     throw error;
   }
 };
@@ -144,7 +252,7 @@ export const getFlightBookingsByUser = async (userId) => {
     });
     return bookings;
   } catch (error) {
-    console.error("Error getting user flight bookings:", error);
+
     throw error;
   }
 };
@@ -155,11 +263,11 @@ export const updateFlightBookingStatus = async (bookingId, status) => {
     const bookingRef = doc(db, FLIGHTS_COLLECTION, bookingId);
     await updateDoc(bookingRef, {
       status,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     });
     return { success: true };
   } catch (error) {
-    console.error("Error updating flight booking status:", error);
+
     throw error;
   }
 };
@@ -170,7 +278,7 @@ export const deleteFlightBooking = async (bookingId) => {
     await deleteDoc(doc(db, FLIGHTS_COLLECTION, bookingId));
     return { success: true };
   } catch (error) {
-    console.error("Error deleting flight booking:", error);
+
     throw error;
   }
 };

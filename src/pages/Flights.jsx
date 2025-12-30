@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import Footer from "../components/Footer";
+
 import Header from "../components/Header";
 import FlightSearchForm from "../components/FlightSearchForm";
 import { saveFlightSearch } from "../services/flightApi";
@@ -35,7 +35,7 @@ const Flights = () => {
         setShowSuccess(false);
       }, 3000);
     } catch (error) {
-      console.error("Error saving flight search:", error);
+
       alert("حدث خطأ أثناء إرسال النموذج. يرجى المحاولة مرة أخرى.");
     } finally {
       setIsSubmitting(false);
@@ -126,9 +126,9 @@ const Flights = () => {
         </div>
       </div>
 
-      <Footer />
     </>
   );
 };
 
 export default Flights;
+

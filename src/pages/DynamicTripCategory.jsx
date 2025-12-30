@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import TripProductGrid from "../components/TripProductGrid";
 import { db } from "../firebase/config";
 import { collection, getDocs, query, where } from "firebase/firestore";
@@ -42,7 +42,7 @@ const DynamicTripCategory = () => {
         }
       } catch (err) {
         setError("فشل في تحميل بيانات الفئة");
-        console.error(err);
+
       } finally {
         setLoading(false);
       }
@@ -974,7 +974,6 @@ const DynamicTripCategory = () => {
           </div>
         </div>
 
-        <Footer />
       </>
     );
   }
@@ -996,7 +995,7 @@ const DynamicTripCategory = () => {
             </a>
           </div>
         </div>
-        <Footer />
+        
       </>
     );
   }
@@ -1039,9 +1038,9 @@ const DynamicTripCategory = () => {
         </>
       )}
 
-      <Footer />
     </>
   );
 };
 
 export default DynamicTripCategory;
+

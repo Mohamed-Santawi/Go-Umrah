@@ -7,6 +7,7 @@ import {
   getDownloadURL,
   deleteObject,
 } from "firebase/storage";
+import ImageUploader from "./ImageUploader";
 
 const defaultProduct = {
   name: "",
@@ -301,56 +302,16 @@ const AdminProductForm = ({ onClose, onSave, initialData, mode = "add" }) => {
       {/* Images */}
       <div>
         <label className="block mb-1 font-medium">صور المنتج</label>
-        <input
-          type="file"
-          multiple
+        <ImageUploader
+          images={product.images.map((img) => ({ url: img.url }))}
+          onUpload={handleImageUpload}
+          onRemove={(idx) => handleRemoveImage(idx)}
+          onReorder={(from, to) => moveImage(from, to)}
+          uploading={uploading}
+          multiple={true}
+          label="اضغط أو اسحب الصور هنا للرفع"
           accept="image/*"
-          onChange={handleImageUpload}
-          ref={fileInputRef}
-          className="mb-2"
         />
-        {uploading && <div className="text-blue-600">جاري رفع الصور...</div>}
-        <div className="flex gap-2 flex-wrap">
-          {product.images.map((img, idx) => (
-            <div key={idx} className="relative group">
-              <img
-                src={img.url}
-                alt="img"
-                className="w-20 h-20 object-cover rounded border"
-              />
-              <button
-                type="button"
-                className="absolute top-1 left-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-80 group-hover:opacity-100"
-                onClick={() => handleRemoveImage(idx)}
-                title="حذف"
-              >
-                ×
-              </button>
-              <div className="flex flex-col absolute bottom-1 right-1 gap-1">
-                {idx > 0 && (
-                  <button
-                    type="button"
-                    className="bg-gray-200 rounded text-xs px-1"
-                    onClick={() => moveImage(idx, idx - 1)}
-                    title="أعلى"
-                  >
-                    ↑
-                  </button>
-                )}
-                {idx < product.images.length - 1 && (
-                  <button
-                    type="button"
-                    className="bg-gray-200 rounded text-xs px-1"
-                    onClick={() => moveImage(idx, idx + 1)}
-                    title="أسفل"
-                  >
-                    ↓
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
       </div>
       {/* Options/Variants */}
       <div>

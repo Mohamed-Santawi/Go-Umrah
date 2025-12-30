@@ -1,16 +1,33 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { doc, getDoc, updateDoc, onSnapshot } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  updateDoc,
+  onSnapshot,
+  collection,
+  query,
+  where,
+  getDocs,
+  addDoc,
+} from "firebase/firestore";
 import "react-toastify/dist/ReactToastify.css";
 import { db } from "../firebase/config";
 import "react-toastify/dist/ReactToastify.css";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+import { useAuth } from "../context/AuthContext";
+import { useCurrency } from "../context/CurrencyContext";
 
 import whatsAppImg from "../assets/whats.png";
 import SingleImageUploader from "../components/SingleImageUploader";
 import { toast } from "react-toastify";
 import { ToastContainer } from "react-toastify";
+import {
+  generateOrderId,
+  formatPrice,
+  formatDateArabic,
+  calculateCreationOrder,
+} from "../utils/orderUtils";
 
 const statusMessages = {
   pending: {
@@ -58,34 +75,56 @@ const statusMessages = {
 const PaymentStatus = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const { convertPrice: convertPriceEGP, getCurrencySymbol: getCurrencySymbolEGP } = useCurrency();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploadedImage, setUploadedImage] = useState(null);
   const [currentExchangeRate, setCurrentExchangeRate] = useState(20);
+  const [orderIndex, setOrderIndex] = useState(0);
+  const [selectedBank, setSelectedBank] = useState("saudi");
+
+  // Function to convert price based on selected bank
+  const getPriceForBank = (bank) => {
+    if (!booking?.totalPrice) return 0;
+    const price = parseFloat(booking.totalPrice) || 0;
+
+    if (bank === "saudi") {
+      // Convert from EGP to SAR
+      return Math.ceil(price / currentExchangeRate);
+    } else {
+      // Keep in EGP
+      return Math.ceil(price);
+    }
+  };
+
+  // Function to get currency symbol based on selected bank
+  const getCurrencyForBank = (bank) => {
+    return bank === "saudi" ? "ريال" : "جنيه";
+  };
 
   // Load and listen to exchange rate changes
   useEffect(() => {
     let isMounted = true;
-    console.log("Setting up exchange rate listener...");
 
     // Set up real-time listener for exchange rate
     const settingsRef = doc(db, "settings", "exchangeRate");
 
     // Using onSnapshot for both initial load and real-time updates
     const unsubscribe = onSnapshot(settingsRef, {
-      next: (doc) => {
+      next: (docSnapshot) => {
         if (!isMounted) return;
 
-        if (doc.exists()) {
-          const rate = doc.data()?.rate;
+        if (docSnapshot.exists()) {
+          const rate = docSnapshot.data()?.rate;
           if (rate) {
-            console.log("Exchange rate received:", rate);
+
             setCurrentExchangeRate(rate);
 
             // Update booking if it exists and Egyptian bank is selected
             if (booking?.id && booking?.selectedBank === "egyptian") {
-              console.log("Updating booking with new rate:", rate);
+
               const bookingRef = doc(db, "bookings", booking.id);
               updateDoc(bookingRef, {
                 exchangeRate: rate,
@@ -97,29 +136,26 @@ const PaymentStatus = () => {
                     ...prev,
                     exchangeRate: rate,
                   }));
-                  console.log("Booking updated successfully with new rate");
+
                 })
                 .catch((err) => {
-                  console.error("Failed to update booking with new rate:", err);
+
                 });
             }
           } else {
-            console.log("Exchange rate document exists but no rate found");
+
           }
         } else {
-          console.log(
-            "No exchange rate document found, using default rate:",
-            currentExchangeRate
-          );
+
         }
       },
       error: (error) => {
-        console.error("Exchange rate listener error:", error);
+
       },
     });
 
     return () => {
-      console.log("Cleaning up exchange rate listener");
+
       isMounted = false;
       unsubscribe();
     };
@@ -136,8 +172,6 @@ const PaymentStatus = () => {
     const fetchBookingAndRate = async () => {
       try {
         setLoading(true); // Ensure loading state is set
-        console.log("=== Fetching Booking Debug ===");
-        console.log("Fetching booking ID:", bookingId);
 
         // Get the booking data
         const bookingRef = doc(db, "bookings", bookingId);
@@ -145,7 +179,6 @@ const PaymentStatus = () => {
 
         if (bookingSnap.exists()) {
           const bookingData = bookingSnap.data();
-          console.log("Raw booking data from Firestore:", bookingData);
 
           // Always initialize exchange rate if not set
           const defaultExchangeRate = 20;
@@ -160,15 +193,33 @@ const PaymentStatus = () => {
 
           // Set current exchange rate regardless of bank selection
           setCurrentExchangeRate(bookingData.exchangeRate);
-          console.log("Using exchange rate:", bookingData.exchangeRate);
-          console.log("Updated booking data:", bookingData);
-          setBooking({ id: bookingSnap.id, ...bookingData });
+
+          // Calculate creation order for this specific order
+          // Fetch all orders of the same type without ordering to avoid composite index requirement
+          const allOrdersQuery = query(
+            collection(db, "bookings"),
+            where("productType", "==", bookingData.productType || "store")
+          );
+          const allOrdersSnapshot = await getDocs(allOrdersQuery);
+          const allOrders = allOrdersSnapshot.docs.map((docSnapshot) => ({
+            id: docSnapshot.id,
+            ...docSnapshot.data(),
+          }));
+
+          // Calculate creation order using the shared utility function
+          const creationOrder = calculateCreationOrder(bookingId, allOrders);
+          setOrderIndex(creationOrder);
+
+          const bookingWithId = { id: bookingSnap.id, ...bookingData };
+          setBooking(bookingWithId);
+          // Set selected bank from booking data or default to saudi
+          setSelectedBank(bookingData.selectedBank || "saudi");
         } else {
-          console.log("No booking found with ID:", bookingId);
+
           setError("لم يتم العثور على الطلب");
         }
       } catch (err) {
-        console.error("Error fetching booking:", err);
+
         setError("حدث خطأ في جلب بيانات الطلب");
       } finally {
         setLoading(false);
@@ -180,17 +231,12 @@ const PaymentStatus = () => {
 
   // Initialize uploadedImage when booking data is loaded
   useEffect(() => {
-    console.log("=== Booking Change Debug ===");
-    console.log("Booking state:", booking);
-    console.log("Current uploadedImage state:", uploadedImage);
 
     if (booking?.receiptImage && !uploadedImage) {
-      console.log("Found receiptImage in booking:", booking.receiptImage);
+
       setUploadedImage(booking.receiptImage);
     } else {
-      console.log(
-        "No receiptImage found in booking or uploadedImage already set"
-      );
+
     }
   }, [booking, uploadedImage]);
 
@@ -210,7 +256,6 @@ const PaymentStatus = () => {
         <div className="flex justify-center items-center min-h-screen">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[hsl(173,100%,25%)]"></div>
         </div>
-        <Footer />
       </>
     );
   }
@@ -279,7 +324,9 @@ const PaymentStatus = () => {
                     <span className="font-medium text-[hsl(173,100%,25%)]">
                       رقم الطلب:
                     </span>{" "}
-                    <span className="text-gray-700">{booking.id}</span>
+                    <span className="text-gray-700">
+                      {generateOrderId(booking, orderIndex)}
+                    </span>
                   </p>
                   <p>
                     <span className="font-medium text-[hsl(173,100%,25%)]">
@@ -358,7 +405,11 @@ const PaymentStatus = () => {
                           اسم المعتمر:
                         </span>{" "}
                         <span className="text-gray-700">
-                          {booking.tripFormData["اسم المعتمر"] || "غير محدد"}
+                          {booking.tripFormData?.["اسم المعتمر"] ||
+                            booking.customerName ||
+                            currentUser?.displayName ||
+                            currentUser?.email?.split("@")[0] ||
+                            "غير محدد"}
                         </span>
                       </p>
                       {booking.tripFormData["نوع الحجز"] && (
@@ -490,7 +541,7 @@ const PaymentStatus = () => {
                       السعر الإجمالي:
                     </span>{" "}
                     <span className="text-gray-700">
-                      {booking.totalPrice} ر.س
+                      {formatPrice(booking)}
                     </span>
                   </p>
                   <p>
@@ -498,255 +549,326 @@ const PaymentStatus = () => {
                       تاريخ الطلب:
                     </span>{" "}
                     <span className="text-gray-700">
-                      {new Date(booking.createdAt).toLocaleDateString("ar-SA")}
+                      {formatDateArabic(booking.createdAt)}
                     </span>
                   </p>
                 </div>
 
                 {booking.paymentStatus === "unpaid" && (
-                  <div className="space-y-4">
-                    <div className="bg-white shadow-lg border border-[hsl(173,100%,25%)] text-[hsl(173,100%,25%)] p-4 rounded-lg">
-                      <h3 className="text-xl font-semibold mb-4">
-                        تعليمات الدفع
-                      </h3>
-                      <div className="space-y-6">
-                        <div className="flex gap-4 mb-4">
-                          <label className="flex items-center gap-2 bg-white/10 p-3 rounded-lg cursor-pointer">
-                            <input
-                              type="radio"
-                              name="paymentBank"
-                              value="saudi"
-                              defaultChecked={
-                                !booking.selectedBank ||
-                                booking.selectedBank === "saudi"
-                              }
-                              onChange={async () => {
-                                try {
-                                  const bookingRef = doc(
-                                    db,
-                                    "bookings",
-                                    booking.id
-                                  );
-                                  await updateDoc(bookingRef, {
-                                    selectedBank: "saudi",
-                                    updatedAt: new Date().toISOString(),
-                                  });
-                                  setBooking((prev) => ({
-                                    ...prev,
-                                    selectedBank: "saudi",
-                                  }));
-                                } catch (err) {
-                                  console.error(
-                                    "Error updating bank selection:",
-                                    err
-                                  );
-                                }
-                              }}
-                              className="w-4 h-4 text-[hsl(173,100%,25%)]"
-                            />
-                            <span className="font-bold text-[hsl(173,100%,25%)]">
-                              الحساب السعودي
-                            </span>
-                          </label>
-                          <label className="flex items-center gap-2 bg-white/10 p-3 rounded-lg cursor-pointer">
-                            <input
-                              type="radio"
-                              name="paymentBank"
-                              value="egyptian"
-                              defaultChecked={
-                                booking.selectedBank === "egyptian"
-                              }
-                              onChange={async () => {
-                                try {
-                                  const bookingRef = doc(
-                                    db,
-                                    "bookings",
-                                    booking.id
-                                  );
-
-                                  console.log(
-                                    "=== EGYPTIAN BANK SELECTION DEBUG ==="
-                                  );
-                                  console.log(
-                                    "Current exchange rate:",
-                                    currentExchangeRate
-                                  );
-                                  console.log("Booking ID:", booking.id);
-
-                                  // Update local state first for immediate UI feedback
-                                  setBooking((prev) => ({
-                                    ...prev,
-                                    selectedBank: "egyptian",
-                                    exchangeRate: currentExchangeRate,
-                                  }));
-
-                                  // Then update Firestore
-                                  const egyptianUpdateData = {
-                                    selectedBank: "egyptian",
-                                    exchangeRate: currentExchangeRate,
-                                    updatedAt: new Date().toISOString(),
-                                  };
-
-                                  console.log(
-                                    "Updating Firestore with:",
-                                    egyptianUpdateData
-                                  );
-                                  await updateDoc(
-                                    bookingRef,
-                                    egyptianUpdateData
-                                  );
-
-                                  // Verify the Egyptian bank update
-                                  const verifyDoc = await getDoc(bookingRef);
-                                  const verifyData = verifyDoc.data();
-                                  console.log(
-                                    "Verified Egyptian bank update:",
-                                    verifyData
-                                  );
-                                  console.log(
-                                    "=== END EGYPTIAN BANK SELECTION DEBUG ==="
-                                  );
-
-                                  console.log(
-                                    "Switched to Egyptian bank with rate:",
-                                    currentExchangeRate
-                                  );
-                                  toast.success("تم تحديث اختيار البنك بنجاح");
-                                } catch (err) {
-                                  console.error(
-                                    "Error updating bank selection:",
-                                    err
-                                  );
-                                  toast.error("حدث خطأ في تحديث اختيار البنك");
-                                  // Revert local state on error
-                                  setBooking((prev) => ({
-                                    ...prev,
-                                    selectedBank: "saudi",
-                                  }));
-                                }
-                              }}
-                              className="w-4 h-4 text-[hsl(173,100%,25%)]"
-                            />
-                            <span className="font-bold text-[hsl(173,100%,25%)]">
-                              الحساب المصري
-                            </span>
-                          </label>
+                  <>
+                    {booking.paymentMethod === "bank" ? (
+                      // Bank Transfer Payment
+                      <div className="space-y-4">
+                        <div className="bg-white shadow-lg border border-[hsl(173,100%,25%)] text-[hsl(173,100%,25%)] p-4 rounded-lg">
+                          <h3 className="text-xl font-semibold mb-4">
+                            تعليمات الدفع
+                          </h3>
+                          <div className="space-y-6">
+                        <div className="mb-4">
+                          <h4 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                            البنوك المتاحة للتحويل
+                          </h4>
+                          <p className="text-sm text-gray-600 mb-4">
+                            يرجى اختيار الحساب البنكي الذي تريد التحويل إليه:
+                          </p>
                         </div>
 
                         <div className="grid grid-cols-1 gap-6">
                           {/* Saudi Account */}
                           <div
-                            className={`bg-white shadow-lg p-6 rounded-lg border-2 transition-all ${
-                              !booking.selectedBank ||
-                              booking.selectedBank === "saudi"
-                                ? "border-[hsl(173,100%,25%)]"
-                                : "border-gray-200"
+                            className={`bg-white shadow-lg p-6 rounded-lg border-2 transition-all cursor-pointer ${
+                              selectedBank === "saudi"
+                                ? "border-[hsl(173,100%,25%)] ring-2 ring-[hsl(173,100%,25%)] ring-opacity-50"
+                                : "border-gray-200 hover:border-gray-300"
                             }`}
+                            onClick={() => setSelectedBank("saudi")}
                           >
-                            <h4 className="text-[hsl(173,100%,25%)] text-xl font-bold mb-4 pb-2 border-b-2 border-[hsl(173,100%,25%)]">
-                              الحساب السعودي
-                            </h4>
-                            <div className="space-y-4">
-                              <div className="pb-3 border-b border-gray-100">
-                                <p className="text-[hsl(173,100%,25%)] font-semibold text-lg">
-                                  Al-Rajhi Bank | الراجحي بنك
-                                </p>
+                            <div className="flex items-center justify-between mb-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                  <svg
+                                    className="w-8 h-8 text-blue-600"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                                    />
+                                  </svg>
+                                </div>
+                                <div>
+                                  <h4 className="text-[hsl(173,100%,25%)] text-xl font-bold">
+                                    مصرف الراجحي
+                                  </h4>
+                                  <p className="text-sm text-gray-600 mt-1">
+                                    المبلغ المطلوب:{" "}
+                                    <span className="font-bold text-[hsl(173,100%,25%)] text-lg">
+                                      {getPriceForBank("saudi")} {getCurrencyForBank("saudi")}
+                                    </span>
+                                  </p>
+                                </div>
                               </div>
-                              <div className="pb-3 border-b border-gray-100">
+                              <div
+                                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
+                                  selectedBank === "saudi"
+                                    ? "border-[hsl(173,100%,25%)] bg-[hsl(173,100%,25%)]"
+                                    : "border-gray-300"
+                                }`}
+                              >
+                                {selectedBank === "saudi" && (
+                                  <div className="w-3 h-3 rounded-full bg-white"></div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="space-y-4">
+                              <div>
+                                <p className="text-gray-600 text-sm mb-1">
+                                  اسم المحول له:
+                                </p>
                                 <p className="text-[hsl(173,100%,25%)] font-semibold">
                                   Tawaia and Dyafa Est.
                                 </p>
-                                <p className="text-[hsl(173,100%,25%)] font-semibold">
-                                  مؤسسة توعية وضيافة
-                                </p>
                               </div>
-                              <div className="pb-3 border-b border-gray-100">
+                              <div>
                                 <p className="text-gray-600 text-sm mb-1">
-                                  رقم الحساب
+                                  رقم الحساب:
                                 </p>
-                                <p
-                                  className="font-mono text-lg font-bold text-[hsl(173,100%,25%)]"
-                                  dir="ltr"
-                                >
-                                  552 608 016 059 943
-                                </p>
+                                <div className="flex items-center gap-2">
+                                  <p
+                                    className="font-mono text-lg font-bold text-[hsl(173,100%,25%)] bg-gray-50 px-3 py-2 rounded flex-1"
+                                    dir="ltr"
+                                  >
+                                    552608016059943
+                                  </p>
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(
+                                        "552608016059943"
+                                      );
+                                      toast.success("تم نسخ رقم الحساب");
+                                    }}
+                                    className="p-2 hover:bg-gray-100 rounded cursor-pointer"
+                                    title="نسخ"
+                                  >
+                                    <svg
+                                      className="w-5 h-5 text-gray-600"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </div>
                               </div>
-                              <div className="pb-3 border-b border-gray-100">
+                              <div>
                                 <p className="text-gray-600 text-sm mb-1">
-                                  IBAN
+                                  رقم الآيبان:
                                 </p>
-                                <p
-                                  className="font-mono text-lg font-bold text-[hsl(173,100%,25%)]"
-                                  dir="ltr"
-                                >
-                                  SA29 8000 0552 6080 1605 9943
-                                </p>
+                                <div className="flex items-center gap-2">
+                                  <p
+                                    className="font-mono text-lg font-bold text-[hsl(173,100%,25%)] bg-gray-50 px-3 py-2 rounded flex-1"
+                                    dir="ltr"
+                                  >
+                                    SA2980000552608016059943
+                                  </p>
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(
+                                        "SA2980000552608016059943"
+                                      );
+                                      toast.success("تم نسخ رقم الآيبان");
+                                    }}
+                                    className="p-2 hover:bg-gray-100 rounded cursor-pointer"
+                                    title="نسخ"
+                                  >
+                                    <svg
+                                      className="w-5 h-5 text-gray-600"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </div>
                               </div>
-                              <div className="pt-2">
+                              <div>
                                 <p className="text-gray-600 text-sm mb-1">
-                                  المبلغ المطلوب
+                                  رقم السويفت:
                                 </p>
-                                <p className="font-mono text-2xl font-bold text-[hsl(173,100%,25%)]">
-                                  {booking.totalPrice} ر.س
-                                </p>
+                                <div className="flex items-center gap-2">
+                                  <p
+                                    className="font-mono text-lg font-bold text-[hsl(173,100%,25%)] bg-gray-50 px-3 py-2 rounded flex-1"
+                                    dir="ltr"
+                                  >
+                                    RJHISARI
+                                  </p>
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard.writeText("RJHISARI");
+                                      toast.success("تم نسخ رقم السويفت");
+                                    }}
+                                    className="p-2 hover:bg-gray-100 rounded cursor-pointer"
+                                    title="نسخ"
+                                  >
+                                    <svg
+                                      className="w-5 h-5 text-gray-600"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
 
                           {/* Egyptian Account */}
                           <div
-                            className={`bg-white shadow-lg p-6 rounded-lg border-2 transition-all ${
-                              booking.selectedBank === "egyptian"
-                                ? "border-[hsl(173,100%,25%)]"
-                                : "border-gray-200"
+                            className={`bg-white shadow-lg p-6 rounded-lg border-2 transition-all cursor-pointer ${
+                              selectedBank === "egyptian"
+                                ? "border-[hsl(173,100%,25%)] ring-2 ring-[hsl(173,100%,25%)] ring-opacity-50"
+                                : "border-gray-200 hover:border-gray-300"
                             }`}
+                            onClick={() => setSelectedBank("egyptian")}
                           >
-                            <h4 className="text-[hsl(173,100%,25%)] text-xl font-bold mb-4 pb-2 border-b-2 border-[hsl(173,100%,25%)]">
-                              الحساب المصري
-                            </h4>
-                            <div className="space-y-4">
-                              <div className="pb-3 border-b border-gray-100">
-                                <p className="text-[hsl(173,100%,25%)] font-semibold text-lg">
-                                  البنك التجاري الدولي CIB
-                                </p>
-                              </div>
-                              <div className="pb-3 border-b border-gray-100">
-                                <p className="text-gray-600 text-sm mb-1">
-                                  رقم الحساب
-                                </p>
-                                <p
-                                  className="font-mono text-lg font-bold text-[hsl(173,100%,25%)]"
-                                  dir="ltr"
-                                >
-                                  100 066 100 205
-                                </p>
-                              </div>
-                              <div className="pb-3 border-b border-gray-100">
-                                <p className="text-gray-600 text-sm mb-1">
-                                  IBAN
-                                </p>
-                                <p
-                                  className="font-mono text-lg font-bold text-[hsl(173,100%,25%)]"
-                                  dir="ltr"
-                                >
-                                  EG05 0010 0164 0000 0100 0661 0020 5
-                                </p>
-                              </div>
-                              <div className="pt-2">
-                                <p className="text-gray-600 text-sm mb-1">
-                                  المبلغ المطلوب
-                                </p>
-                                <p className="font-mono text-2xl font-bold text-[hsl(173,100%,25%)]">
-                                  {currentExchangeRate ? (
-                                    `${(
-                                      booking.totalPrice * currentExchangeRate
-                                    ).toLocaleString("ar-EG")} جنيه`
-                                  ) : (
-                                    <span className="text-yellow-500 text-lg">
-                                      جاري تحميل سعر التحويل...
+                            <div className="flex items-center justify-between mb-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center">
+                                  <svg
+                                    className="w-8 h-8 text-teal-600"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                                    />
+                                  </svg>
+                                </div>
+                                <div>
+                                  <h4 className="text-[hsl(173,100%,25%)] text-xl font-bold">
+                                    البنك التجاري الدولي CIB
+                                  </h4>
+                                  <p className="text-sm text-gray-600 mt-1">
+                                    المبلغ المطلوب:{" "}
+                                    <span className="font-bold text-[hsl(173,100%,25%)] text-lg">
+                                      {getPriceForBank("egyptian")} {getCurrencyForBank("egyptian")}
                                     </span>
-                                  )}
+                                  </p>
+                                </div>
+                              </div>
+                              <div
+                                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
+                                  selectedBank === "egyptian"
+                                    ? "border-[hsl(173,100%,25%)] bg-[hsl(173,100%,25%)]"
+                                    : "border-gray-300"
+                                }`}
+                              >
+                                {selectedBank === "egyptian" && (
+                                  <div className="w-3 h-3 rounded-full bg-white"></div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="space-y-4">
+                              <div>
+                                <p className="text-gray-600 text-sm mb-1">
+                                  رقم الحساب:
                                 </p>
+                                <div className="flex items-center gap-2">
+                                  <p
+                                    className="font-mono text-lg font-bold text-[hsl(173,100%,25%)] bg-gray-50 px-3 py-2 rounded flex-1"
+                                    dir="ltr"
+                                  >
+                                    100066100205
+                                  </p>
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(
+                                        "100066100205"
+                                      );
+                                      toast.success("تم نسخ رقم الحساب");
+                                    }}
+                                    className="p-2 hover:bg-gray-100 rounded cursor-pointer"
+                                    title="نسخ"
+                                  >
+                                    <svg
+                                      className="w-5 h-5 text-gray-600"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-gray-600 text-sm mb-1">
+                                  رقم الآيبان:
+                                </p>
+                                <div className="flex items-center gap-2">
+                                  <p
+                                    className="font-mono text-lg font-bold text-[hsl(173,100%,25%)] bg-gray-50 px-3 py-2 rounded flex-1"
+                                    dir="ltr"
+                                  >
+                                    EG050010016400000100066100205
+                                  </p>
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(
+                                        "EG050010016400000100066100205"
+                                      );
+                                      toast.success("تم نسخ رقم الآيبان");
+                                    }}
+                                    className="p-2 hover:bg-gray-100 rounded cursor-pointer"
+                                    title="نسخ"
+                                  >
+                                    <svg
+                                      className="w-5 h-5 text-gray-600"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -760,19 +882,9 @@ const PaymentStatus = () => {
                             <SingleImageUploader
                               onImageUpload={async (imageUrl) => {
                                 try {
-                                  console.log("=== Image Upload Debug ===");
-                                  console.log("Selected image URL:", imageUrl);
-                                  console.log(
-                                    "Current booking state before update:",
-                                    booking
-                                  );
-                                  console.log(
-                                    "Current uploadedImage before update:",
-                                    uploadedImage
-                                  );
 
                                   if (!imageUrl) {
-                                    console.error("No image URL received");
+
                                     toast.error(
                                       "فشل في رفع الصورة. حاول مرة أخرى."
                                     );
@@ -780,10 +892,6 @@ const PaymentStatus = () => {
                                   }
 
                                   // Debug log for received URL
-                                  console.log(
-                                    "Received image URL in callback:",
-                                    imageUrl
-                                  );
 
                                   // Set states first to show immediate feedback
                                   setUploadedImage(imageUrl);
@@ -800,14 +908,9 @@ const PaymentStatus = () => {
                                     receiptImage: imageUrl,
                                     updatedAt: new Date().toISOString(),
                                   };
-                                  console.log(
-                                    "Attempting Firestore update with:",
-                                    updateData
-                                  );
 
                                   // Update Firestore
                                   await updateDoc(bookingRef, updateData);
-                                  console.log("Firestore update completed");
 
                                   // Update local booking state
                                   setBooking((prev) => ({
@@ -818,17 +921,9 @@ const PaymentStatus = () => {
                                   // Fetch the latest data
                                   const updatedDoc = await getDoc(bookingRef);
                                   const freshData = updatedDoc.data();
-                                  console.log(
-                                    "Fresh data from Firestore:",
-                                    freshData
-                                  );
-                                  console.log(
-                                    "Receipt image in fresh data:",
-                                    freshData.receiptImage
-                                  );
 
                                   // Update local states with fresh data
-                                  console.log("Updating local states...");
+
                                   setUploadedImage(imageUrl);
                                   setBooking((prev) => {
                                     const newState = {
@@ -836,16 +931,13 @@ const PaymentStatus = () => {
                                       receiptImage: imageUrl,
                                       updatedAt: new Date().toISOString(),
                                     };
-                                    console.log("New booking state:", newState);
+
                                     return newState;
                                   });
 
                                   toast.success("تم رفع الإيصال بنجاح");
                                 } catch (err) {
-                                  console.error(
-                                    "Error updating receipt image:",
-                                    err
-                                  );
+
                                   toast.error(
                                     "حدث خطأ أثناء رفع الصورة. الرجاء المحاولة مرة أخرى"
                                   );
@@ -890,47 +982,230 @@ const PaymentStatus = () => {
                             />
                           </a>
                         </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                    ) : (
+                      // Credit Card or Mada Payment
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 text-center">
+                        <h3 className="text-xl font-semibold mb-2 text-blue-800">
+                          تم استلام بيانات الدفع
+                        </h3>
+                        <p className="text-blue-700">
+                          {booking.paymentMethod === "credit_card"
+                            ? "تم استلام بيانات بطاقتك الائتمانية. سيتم معالجة الدفع قريباً."
+                            : "تم استلام بيانات بطاقة مدى. سيتم معالجة الدفع قريباً."}
+                        </p>
+                        {booking.cardData && (
+                          <div className="mt-4 text-sm text-gray-600">
+                            <p>
+                              البطاقة: **** **** ****{" "}
+                              {booking.cardData.cardNumber?.slice(-4) || "****"}
+                            </p>
+                            <p>
+                              تاريخ الانتهاء: {booking.cardData.expiryMonth}/
+                              {booking.cardData.expiryYear}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
-              <div className="mt-8 text-center">
-                <button
-                  onClick={async () => {
-                    try {
-                      // More detailed logging
-                      console.log("=== SEND TRANSFER DEBUG ===");
-                      console.log("Current Booking State:", booking);
-                      console.log("Selected Bank:", booking?.selectedBank);
-                      console.log("Exchange Rate:", booking?.exchangeRate);
-                      console.log("Total Price:", booking?.totalPrice);
-                      console.log(
-                        "Receipt Image in Booking:",
-                        booking?.receiptImage
-                      );
-                      console.log("Local Uploaded Image State:", uploadedImage);
+              {booking.paymentStatus === "unpaid" &&
+                booking.paymentMethod === "bank" && (
+                  <div className="mt-8 text-center">
+                  <button
+                    onClick={async () => {
+                      try {
+                        // More detailed logging
 
-                      // Check if either state has the image
-                      const hasReceipt = Boolean(
-                        uploadedImage || booking?.receiptImage
-                      );
-                      console.log("Has Receipt Image:", hasReceipt);
+                        // Check if either state has the image
+                        const hasReceipt = Boolean(
+                          uploadedImage || booking?.receiptImage
+                        );
 
-                      if (!hasReceipt) {
-                        toast.error("الرجاء رفع صورة إيصال التحويل أولاً");
-                        return;
-                      }
+                        if (!hasReceipt) {
+                          toast.error("الرجاء رفع صورة إيصال التحويل أولاً");
+                          return;
+                        }
 
                       const bookingRef = doc(db, "bookings", booking.id);
 
                       // Preserve selectedBank and exchangeRate when updating
                       const updateData = {
-                        paymentStatus: "pending_review",
+                        paymentStatus: "pending_review", // Set to pending_review so it appears in UserOrders
                         orderStatus: "ready", // Update order status to ready
                         updatedAt: new Date().toISOString(),
+                        selectedBank: selectedBank, // Save the selected bank
+                        exchangeRate: currentExchangeRate, // Save the current exchange rate
+                        isHajjProduct: booking.isHajjProduct || false, // Ensure Hajj flag is preserved
+                        isUmrahProduct: booking.isUmrahProduct || false, // Ensure Umrah flag is preserved
                       };
+
+                      // If this is an Umrah product, create a submission in umrahFormSubmissions
+
+                      if (booking.isUmrahProduct && booking.tripCategory) {
+                        try {
+
+                          // Create submission data for AdminUmrahFormSubmissions
+                          const submissionData = {
+                            productType: "trip",
+                            productName: booking.productName,
+                            productId: booking.productId,
+                            totalPrice: booking.totalPrice,
+                            originalPrice:
+                              booking.originalPrice || booking.totalPrice,
+                            customerName: booking.customerName,
+                            customerPhone: booking.customerPhone,
+                            customerEmail: booking.customerEmail,
+                            userId: booking.userId,
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
+                            status: "pending", // Default status for new submissions
+
+                            // Trip-specific data
+                            tripCategory: booking.tripCategory,
+                            // Use the actual form data from UmrahBookingModal instead of hardcoded values
+                            tripFormData: booking.tripFormData || {
+                              "اسم المعتمر":
+                                booking.customerName ||
+                                currentUser?.displayName ||
+                                "غير محدد",
+                              "رقم الجوال":
+                                booking.customerPhone ||
+                                currentUser?.phoneNumber ||
+                                currentUser?.phone ||
+                                "غير محدد",
+                              "البريد الإلكتروني":
+                                booking.customerEmail ||
+                                currentUser?.email ||
+                                "غير محدد",
+                              "مدة البرنامج": "حسب الباقة المختارة",
+                              "إختر الخدمات المطلوبة":
+                                booking.selectedOptions?.map(
+                                  (opt) => opt.label
+                                ) || [],
+                              "إختر الفنادق المطلوبة": ["حسب الباقة المختارة"],
+                              "ملاحظات إضافية": `تم الحجز من خلال الموقع - رقم الطلب: ${booking.id}`,
+                            },
+                            // Use the actual images from the form instead of empty object
+                            tripImages: booking.tripImages || {},
+                            receiptImage: booking.receiptImage, // Include receipt image
+
+                            // Include custom fields data if available
+                            customFieldsData: booking.customFieldsData || {},
+
+                            // Link to the original booking
+                            bookingId: booking.id,
+                            paymentMethod: "bank_transfer",
+                            selectedBank: booking.selectedBank || "غير محدد",
+                            exchangeRate: booking.exchangeRate || 20,
+                          };
+
+                          // Add submission to umrahFormSubmissions collection
+                          const submissionRef = await addDoc(
+                            collection(db, "umrahFormSubmissions"),
+                            submissionData
+                          );
+
+                          // Update the booking to reference the submission
+                          updateData.umrahSubmissionId = submissionRef.id;
+                        } catch (err) {
+
+                          // Don't fail the payment process if submission creation fails
+                        }
+                      } else {
+
+                      }
+
+                      // If this is a Hajj product, create a submission in alhajFormSubmissions
+
+                      const isHajjProduct =
+                        booking.isHajjProduct ||
+                        (booking.category &&
+                          (booking.category === "hajj_domestic" ||
+                            booking.category === "hajj_international"));
+
+                      if (isHajjProduct) {
+                        try {
+
+                          // Determine Hajj category
+                          const hajjCategory =
+                            booking.hajjCategory ||
+                            (booking.category === "hajj_domestic"
+                              ? "hajj_domestic"
+                              : "hajj_international");
+
+                          // Create submission data for AdminAlhajFormSubmissions
+                          const submissionData = {
+                            productType: "trip",
+                            productName: booking.productName,
+                            productId: booking.productId,
+                            totalPrice: booking.totalPrice,
+                            originalPrice:
+                              booking.originalPrice || booking.totalPrice,
+                            customerName: booking.customerName,
+                            customerPhone: booking.customerPhone,
+                            customerEmail: booking.customerEmail,
+                            userId: booking.userId,
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
+                            status: "pending", // Default status for new submissions
+
+                            // Hajj-specific data
+                            hajjCategory: hajjCategory,
+                            // Use the actual form data from HajjBookingModal instead of hardcoded values
+                            hajjFormData: booking.hajjFormData || {
+                              "اسم الحاج":
+                                booking.customerName ||
+                                currentUser?.displayName ||
+                                "غير محدد",
+                              "رقم الجوال":
+                                booking.customerPhone ||
+                                currentUser?.phoneNumber ||
+                                currentUser?.phone ||
+                                "غير محدد",
+                              "البريد الإلكتروني":
+                                booking.customerEmail ||
+                                currentUser?.email ||
+                                "غير محدد",
+                              "مدة البرنامج": "حسب الباقة المختارة",
+                              "إختر الخدمات المطلوبة":
+                                booking.selectedOptions?.map(
+                                  (opt) => opt.label
+                                ) || [],
+                              "إختر الفنادق المطلوبة": ["حسب الباقة المختارة"],
+                              "ملاحظات إضافية": `تم الحجز من خلال الموقع - رقم الطلب: ${booking.id}`,
+                            },
+                            // Use the actual images from the form instead of empty object
+                            hajjImages: booking.hajjImages || {},
+                            receiptImage: booking.receiptImage, // Include receipt image
+
+                            // Link to the original booking
+                            bookingId: booking.id,
+                            paymentMethod: "bank_transfer",
+                            selectedBank: booking.selectedBank || "غير محدد",
+                            exchangeRate: booking.exchangeRate || 20,
+                          };
+
+                          // Add submission to alhajFormSubmissions collection
+                          const submissionRef = await addDoc(
+                            collection(db, "alhajFormSubmissions"),
+                            submissionData
+                          );
+
+                          // Update the booking to reference the submission
+                          updateData.hajjSubmissionId = submissionRef.id;
+                        } catch (err) {
+
+                          // Don't fail the payment process if submission creation fails
+                        }
+                      } else {
+
+                      }
 
                       // Ensure selectedBank and exchangeRate are preserved
                       if (booking.selectedBank) {
@@ -940,23 +1215,11 @@ const PaymentStatus = () => {
                         updateData.exchangeRate = booking.exchangeRate;
                       }
 
-                      console.log("Updating booking with data:", updateData);
                       await updateDoc(bookingRef, updateData);
 
                       // Verify the update was successful by reading the document again
                       const updatedDoc = await getDoc(bookingRef);
                       const updatedData = updatedDoc.data();
-                      console.log("=== AFTER UPDATE DEBUG ===");
-                      console.log("Updated document data:", updatedData);
-                      console.log(
-                        "Updated selectedBank:",
-                        updatedData?.selectedBank
-                      );
-                      console.log(
-                        "Updated exchangeRate:",
-                        updatedData?.exchangeRate
-                      );
-                      console.log("=== END AFTER UPDATE DEBUG ===");
 
                       // Show success message
                       toast.success(
@@ -968,22 +1231,22 @@ const PaymentStatus = () => {
                         navigate(`/payment-complete?bookingId=${booking.id}`);
                       }, 2000);
                     } catch (err) {
-                      console.error("Error sending transfer:", err);
-                      toast.error(
-                        "حدث خطأ أثناء إرسال الحوالة. الرجاء المحاولة مرة أخرى"
-                      );
-                    }
-                  }}
-                  className="inline-block cursor-pointer bg-[hsl(173,100%,25%)] text-white px-6 py-3 rounded-lg hover:bg-[hsl(173,100%,35%)] transition-colors"
-                >
-                  إرسال الحوالة
-                </button>
-              </div>
+
+                        toast.error(
+                          "حدث خطأ أثناء إرسال الحوالة. الرجاء المحاولة مرة أخرى"
+                        );
+                      }
+                    }}
+                    className="inline-block cursor-pointer bg-[hsl(173,100%,25%)] text-white px-6 py-3 rounded-lg hover:bg-[hsl(173,100%,35%)] transition-colors"
+                  >
+                    إرسال الحوالة
+                  </button>
+                </div>
+              )}
             </>
           ) : null}
         </div>
       </div>
-      <Footer />
     </>
   );
 };

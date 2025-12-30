@@ -34,49 +34,51 @@ const ImageUploader = ({
       </label>
       {uploading && <div className="text-blue-600">جاري رفع الصور...</div>}
       <div className="flex gap-2 flex-wrap mt-2">
-        {images.map((img, idx) => (
-          <div key={idx} className="relative group">
-            <img
-              src={img.url}
-              alt="img"
-              className="w-20 h-20 object-cover rounded border"
-            />
-            {onRemove && (
-              <button
-                type="button"
-                className="absolute top-1 cursor-pointer left-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-80 group-hover:opacity-100"
-                onClick={() => onRemove(idx)}
-                title="حذف الصورة"
-              >
-                ×
-              </button>
-            )}
-            {onReorder && (
-              <div className="flex flex-col absolute bottom-1 right-1 gap-1">
-                {idx > 0 && (
+        {Array.isArray(images)
+          ? images.map((img, idx) => (
+              <div key={idx} className="relative group">
+                <img
+                  src={img.url}
+                  alt="img"
+                  className="w-20 h-20 object-cover rounded border"
+                />
+                {onRemove && (
                   <button
                     type="button"
-                    className="bg-gray-200 cursor-pointer rounded text-xs px-1"
-                    onClick={() => onReorder(idx, idx - 1)}
-                    title="أعلى"
+                    className="absolute top-1 cursor-pointer left-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-80 group-hover:opacity-100"
+                    onClick={() => onRemove(idx)}
+                    title="حذف الصورة"
                   >
-                    ↑
+                    ×
                   </button>
                 )}
-                {idx < images.length - 1 && (
-                  <button
-                    type="button"
-                    className="bg-gray-200 cursor-pointer rounded text-xs px-1"
-                    onClick={() => onReorder(idx, idx + 1)}
-                    title="أسفل"
-                  >
-                    ↓
-                  </button>
+                {onReorder && (
+                  <div className="flex flex-col absolute bottom-1 right-1 gap-1">
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        className="bg-gray-200 cursor-pointer rounded text-xs px-1"
+                        onClick={() => onReorder(idx, idx - 1)}
+                        title="أعلى"
+                      >
+                        ↑
+                      </button>
+                    )}
+                    {idx < images.length - 1 && (
+                      <button
+                        type="button"
+                        className="bg-gray-200 cursor-pointer rounded text-xs px-1"
+                        onClick={() => onReorder(idx, idx + 1)}
+                        title="أسفل"
+                      >
+                        ↓
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        ))}
+            ))
+          : null}
       </div>
     </div>
   );

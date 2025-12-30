@@ -51,7 +51,7 @@ const AdminReservations = () => {
       }));
       setReservations(reservationsData);
     } catch (error) {
-      console.error("Error fetching reservations:", error);
+
     } finally {
       setLoading(false);
     }
@@ -67,7 +67,7 @@ const AdminReservations = () => {
       }));
       setTourBookings(tourBookingsData);
     } catch (error) {
-      console.error("Error fetching tour bookings:", error);
+
     }
   };
 
@@ -81,7 +81,7 @@ const AdminReservations = () => {
         fetchReservations();
       }
     } catch (error) {
-      console.error("Error updating reservation:", error);
+
     }
   };
 

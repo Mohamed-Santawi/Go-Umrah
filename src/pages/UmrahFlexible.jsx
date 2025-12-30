@@ -1,6 +1,6 @@
-import React from "react";
+﻿import React from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import { motion } from "framer-motion";
 import { FaCogs } from "react-icons/fa";
 
@@ -45,8 +45,9 @@ const UmrahFlexible = () => (
         </motion.p>
       </motion.div>
     </main>
-    <Footer />
+    
   </>
 );
 
 export default UmrahFlexible;
+

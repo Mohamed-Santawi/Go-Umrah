@@ -11,7 +11,10 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase/config";
 
 const FIELD_LABELS = {
   name: "الاسم",
@@ -73,13 +76,39 @@ const AdminVisaApplications = () => {
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [analytics, setAnalytics] = useState({
+    totalApplications: 0,
+    statusCounts: {},
+    visaTypeCounts: {},
+    monthlyTrends: [],
+    recentApplications: 0,
+  });
+
+  const location = useLocation();
 
   useEffect(() => {
-    if (!currentUser || currentUser.email !== "taw3iaaa@gmail.com") {
-      navigate("/admin/login");
-      return;
-    }
-  }, [currentUser, navigate]);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname]);
 
   useEffect(() => {
     const fetchApplications = async () => {
@@ -89,13 +118,79 @@ const AdminVisaApplications = () => {
         orderBy("createdAt", "desc")
       );
       const snapshot = await getDocs(q);
-      setApplications(
-        snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
-      );
+      const apps = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      setApplications(apps);
+
+      // Calculate analytics
+      calculateAnalytics(apps);
       setLoading(false);
     };
     fetchApplications();
   }, []);
+
+  const calculateAnalytics = (apps) => {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    // Status counts
+    const statusCounts = {};
+    statusOptions.forEach((option) => {
+      statusCounts[option.value] = 0;
+    });
+
+    // Visa type counts
+    const visaTypeCounts = {};
+
+    // Monthly trends (last 6 months)
+    const monthlyTrends = [];
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthKey = `${date.getFullYear()}-${String(
+        date.getMonth() + 1
+      ).padStart(2, "0")}`;
+      monthlyTrends.push({
+        month: monthKey,
+        count: 0,
+      });
+    }
+
+    let recentApplications = 0;
+
+    apps.forEach((app) => {
+      // Status counts
+      const status = app.status || "pending";
+      statusCounts[status] = (statusCounts[status] || 0) + 1;
+
+      // Visa type counts
+      const visaType = app.visaTitle || "غير محدد";
+      visaTypeCounts[visaType] = (visaTypeCounts[visaType] || 0) + 1;
+
+      // Recent applications (last 30 days)
+      const createdAt = app.createdAt?.seconds
+        ? new Date(app.createdAt.seconds * 1000)
+        : new Date(app.createdAt);
+      if (createdAt >= thirtyDaysAgo) {
+        recentApplications++;
+      }
+
+      // Monthly trends
+      const monthKey = `${createdAt.getFullYear()}-${String(
+        createdAt.getMonth() + 1
+      ).padStart(2, "0")}`;
+      const trendIndex = monthlyTrends.findIndex((t) => t.month === monthKey);
+      if (trendIndex !== -1) {
+        monthlyTrends[trendIndex].count++;
+      }
+    });
+
+    setAnalytics({
+      totalApplications: apps.length,
+      statusCounts,
+      visaTypeCounts,
+      monthlyTrends,
+      recentApplications,
+    });
+  };
 
   const handleStatusUpdate = async (applicationId, newStatus) => {
     setUpdatingStatus(true);
@@ -104,13 +199,13 @@ const AdminVisaApplications = () => {
         status: newStatus,
         updatedAt: new Date().toISOString(),
       });
-      setApplications((prev) =>
-        prev.map((app) =>
-          app.id === applicationId ? { ...app, status: newStatus } : app
-        )
+      const updatedApps = applications.map((app) =>
+        app.id === applicationId ? { ...app, status: newStatus } : app
       );
+      setApplications(updatedApps);
+      calculateAnalytics(updatedApps);
     } catch (error) {
-      console.error("Error updating status:", error);
+
     }
     setUpdatingStatus(false);
   };
@@ -276,6 +371,146 @@ const AdminVisaApplications = () => {
         </div>
       </div>
 
+      {/* Analytics Dashboard */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+        {/* Total Applications */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center">
+            <div className="p-3 rounded-full bg-blue-100 text-blue-600">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="text-sm font-medium text-gray-600">
+                إجمالي الطلبات
+              </p>
+              <p className="text-2xl font-semibold text-gray-900">
+                {analytics.totalApplications}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Recent Applications */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center">
+            <div className="p-3 rounded-full bg-green-100 text-green-600">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="text-sm font-medium text-gray-600">آخر 30 يوم</p>
+              <p className="text-2xl font-semibold text-gray-900">
+                {analytics.recentApplications}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Pending Applications */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center">
+            <div className="p-3 rounded-full bg-yellow-100 text-yellow-600">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="text-sm font-medium text-gray-600">قيد المراجعة</p>
+              <p className="text-2xl font-semibold text-gray-900">
+                {analytics.statusCounts.pending || 0}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Approved Applications */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center">
+            <div className="p-3 rounded-full bg-green-100 text-green-600">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="text-sm font-medium text-gray-600">مقبولة</p>
+              <p className="text-2xl font-semibold text-gray-900">
+                {analytics.statusCounts.approved || 0}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Rejected Applications */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center">
+            <div className="p-3 rounded-full bg-red-100 text-red-600">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <div className="ml-4">
+              <p className="text-sm font-medium text-gray-600">مرفوضة</p>
+              <p className="text-2xl font-semibold text-gray-900">
+                {analytics.statusCounts.rejected || 0}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {applications.length === 0 ? (
         <div className="text-center py-6 text-gray-500">
           لا توجد طلبات تأشيرات.
@@ -351,7 +586,7 @@ const AdminVisaApplications = () => {
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-2">
                           <button
-                            className="text-blue-600 hover:underline text-sm"
+                            className="text-blue-600 cursor-pointer hover:underline text-sm"
                             onClick={() => {
                               setSelectedApplication(application);
                               setShowModal(true);
@@ -386,10 +621,7 @@ const AdminVisaApplications = () => {
                                   prev.filter((a) => a.id !== application.id)
                                 );
                               } catch (err) {
-                                console.error(
-                                  "Failed to delete application",
-                                  err
-                                );
+
                                 alert("فشل حذف الطلب");
                               }
                             }}

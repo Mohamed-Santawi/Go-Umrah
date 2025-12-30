@@ -11,13 +11,13 @@ const FirebaseDebug = () => {
     const unsubscribe = onAuthStateChanged(
       auth,
       (user) => {
-        console.log('Auth state changed:', user);
+
         setUser(user);
         setAuthState('authenticated');
         setError(null);
       },
       (error) => {
-        console.error('Auth state error:', error);
+
         setError(error);
         setAuthState('error');
       }
@@ -31,7 +31,7 @@ const FirebaseDebug = () => {
       await signOut(auth);
       setAuthState('signed-out');
     } catch (error) {
-      console.error('Sign out error:', error);
+
       setError(error);
     }
   };

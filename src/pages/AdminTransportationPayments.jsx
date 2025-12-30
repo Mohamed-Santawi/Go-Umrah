@@ -19,12 +19,21 @@ import {
   getCustomerEmail,
   formatPhoneNumber,
 } from "../utils/userProfileUtils";
+import { FaEye, FaTrash } from "react-icons/fa";
+import { formatGregorianDateTime } from "../utils/dateTimeUtils";
+import { generateOrderId, calculateCreationOrder } from "../utils/orderUtils";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase/config";
+import { useLocation } from "react-router-dom";
 
 const AdminTransportationPayments = () => {
   const [transportationOrders, setTransportationOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [exchangeRate, setExchangeRate] = useState("");
+  const [_exchangeRate, setExchangeRate] = useState(13.5);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
   const { currentUser } = useAuth();
 
   // Load exchange rate when component mounts and set up real-time listener
@@ -37,7 +46,7 @@ const AdminTransportationPayments = () => {
       (doc) => {
         if (doc.exists() && doc.data().rate) {
           const rate = doc.data().rate;
-          console.log("Exchange rate updated from Firestore:", rate);
+
           setExchangeRate(rate);
         } else {
           // If no settings document exists, create it with default rate
@@ -46,15 +55,15 @@ const AdminTransportationPayments = () => {
             updatedAt: new Date().toISOString(),
           })
             .then(() => {
-              console.log("Created default exchange rate settings");
+
             })
             .catch((err) => {
-              console.error("Error creating default exchange rate:", err);
+
             });
         }
       },
       (error) => {
-        console.error("Error listening to exchange rate changes:", error);
+
       }
     );
 
@@ -63,8 +72,7 @@ const AdminTransportationPayments = () => {
   }, []);
 
   const orderStatuses = [
-    { value: "pending", label: "قيد التجهيز" },
-    { value: "confirmed", label: "مؤكد" },
+    { value: "confirmed", label: "جاهز" },
     { value: "completed", label: "مكتمل" },
     { value: "cancelled", label: "ملغي" },
   ];
@@ -72,18 +80,37 @@ const AdminTransportationPayments = () => {
   const paymentStatuses = [
     { value: "paid", label: "مدفوع" },
     { value: "unpaid", label: "غير مدفوع" },
-    { value: "pending_review", label: "جاري مراجعة الحوالة" },
   ];
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!currentUser || currentUser.email !== "taw3iaaa@gmail.com") {
-      navigate("/admin/login");
-      return;
-    }
-    fetchTransportationOrders();
-  }, [currentUser, navigate]);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch data
+      fetchTransportationOrders();
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname]);
 
   const fetchTransportationOrders = async () => {
     try {
@@ -109,13 +136,31 @@ const AdminTransportationPayments = () => {
           return dateB - dateA;
         });
 
-      console.log("Fetched transportation bookings:", ordersData);
-      if (ordersData.length === 0) {
-        console.log("No transportation bookings found in the collection");
+      // Calculate creation order and generate order IDs
+      // Transportation orders are in transportationBookings collection
+      const allTransportationOrders = ordersData;
+      const ordersWithOrderId = ordersData.map((order) => {
+        const creationOrder = calculateCreationOrder(order.id, allTransportationOrders);
+        const orderId = generateOrderId(
+          {
+            ...order,
+            productType: "transportation",
+          },
+          creationOrder
+        );
+        return {
+          ...order,
+          creationOrder,
+          orderId,
+        };
+      });
+
+      if (ordersWithOrderId.length === 0) {
+
       }
-      setTransportationOrders(ordersData);
+      setTransportationOrders(ordersWithOrderId);
     } catch (err) {
-      console.error("Error fetching transportation bookings:", err);
+
       setError("حدث خطأ في تحميل البيانات");
     } finally {
       setLoading(false);
@@ -124,11 +169,6 @@ const AdminTransportationPayments = () => {
 
   const handleStatusChange = async (orderId, newStatus, type) => {
     try {
-      console.log("Updating transportation booking status:", {
-        orderId,
-        newStatus,
-        type,
-      });
 
       const orderRef = doc(db, "transportationBookings", orderId);
       const updateField = type === "order" ? "orderStatus" : "paymentStatus";
@@ -136,7 +176,7 @@ const AdminTransportationPayments = () => {
       // Get the current order data
       const order = transportationOrders.find((o) => o.id === orderId);
       if (!order) {
-        console.error("Transportation order not found:", orderId);
+
         return;
       }
 
@@ -155,8 +195,6 @@ const AdminTransportationPayments = () => {
         updateData.orderStatus = "confirmed";
       }
 
-      console.log("Updating transportation order with data:", updateData);
-
       // Update Firestore
       await updateDoc(orderRef, updateData);
 
@@ -171,10 +209,6 @@ const AdminTransportationPayments = () => {
                   undefined,
               }
             : o
-        );
-        console.log(
-          "Updated transportation order state:",
-          updatedOrders.find((o) => o.id === orderId)
         );
         return updatedOrders;
       });
@@ -194,7 +228,7 @@ const AdminTransportationPayments = () => {
       // Refresh the data
       await fetchTransportationOrders();
     } catch (err) {
-      console.error("Error updating transportation order status:", err);
+
       setError("حدث خطأ في تحديث الحالة");
     }
   };
@@ -210,10 +244,15 @@ const AdminTransportationPayments = () => {
           prevOrders.filter((order) => order.id !== orderId)
         );
       } catch (err) {
-        console.error("Error deleting transportation order:", err);
+
         setError("حدث خطأ في حذف الطلب");
       }
     }
+  };
+
+  const handleViewDetails = (order) => {
+    setSelectedOrderDetails(order);
+    setShowDetailsModal(true);
   };
 
   if (loading) {
@@ -290,6 +329,7 @@ const AdminTransportationPayments = () => {
             <table className="min-w-full">
               <thead>
                 <tr className="bg-gray-50 text-gray-600 text-sm">
+                  <th className="py-3 px-2 text-right">رقم الطلب</th>
                   <th className="py-3 px-2 text-right">اسم العميل</th>
                   <th className="py-3 px-2 text-right">رقم الهاتف</th>
                   <th className="py-3 px-2 text-right">معلومات الاتصال</th>
@@ -297,7 +337,7 @@ const AdminTransportationPayments = () => {
                   <th className="py-3 px-2 text-right">التواريخ</th>
                   <th className="py-3 px-2 text-right">الوجهات</th>
                   <th className="py-3 px-2 text-right">صورة الإيصال</th>
-                  <th className="py-3 px-2 text-right">تاريخ الطلب</th>
+                  <th className="py-3 px-2 text-right">التاريخ</th>
                   <th className="py-3 px-2 text-right">حالة الطلب</th>
                   <th className="py-3 px-2 text-right">حالة الدفع</th>
                   <th className="py-3 px-2 text-right">إجراءات</th>
@@ -306,6 +346,11 @@ const AdminTransportationPayments = () => {
               <tbody className="divide-y divide-gray-100">
                 {transportationOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
+                    <td className="py-3 px-2 text-sm">
+                      <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">
+                        {order.orderId || "غير محدد"}
+                      </span>
+                    </td>
                     <td className="py-3 px-2 text-sm">
                       {getCustomerName(order)}
                     </td>
@@ -397,13 +442,23 @@ const AdminTransportationPayments = () => {
                       )}
                     </td>
                     <td className="py-3 px-2 text-xs">
-                      {order.createdAt
-                        ? new Date(
-                            order.createdAt.seconds * 1000
-                          ).toLocaleDateString("ar-EG-u-ca-gregory")
-                        : "غير محدد"}
+                      {(() => {
+                        const { date, time } = formatGregorianDateTime(
+                          order.createdAt || order.updatedAt
+                        );
+                        return (
+                          <div className="flex flex-col leading-tight">
+                            <span className="font-medium text-gray-800">
+                              {date}
+                            </span>
+                            <span className="text-xs text-gray-500" dir="ltr">
+                              {time}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
-                    <td className="py-3 px-2 text-xs min-w-[120px]">
+                    <td className="py-3 px-2 text-base min-w-[100px]">
                       <div className="flex flex-col gap-1">
                         <select
                           value={
@@ -421,7 +476,7 @@ const AdminTransportationPayments = () => {
                               )
                             );
                           }}
-                          className="w-full py-1 px-2 text-xs border-gray-300 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(173,100%,25%)]"
+                          className="w-full py-1 px-2 text-sm border-gray-300 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(173,100%,25%)]"
                         >
                           {orderStatuses.map((status) => (
                             <option key={status.value} value={status.value}>
@@ -456,7 +511,7 @@ const AdminTransportationPayments = () => {
                           )}
                       </div>
                     </td>
-                    <td className="py-3 px-2 text-xs min-w-[120px]">
+                    <td className="py-3 px-2 text-xs min-w-[110px]">
                       <div className="flex flex-col gap-1">
                         <select
                           value={
@@ -474,7 +529,7 @@ const AdminTransportationPayments = () => {
                               )
                             );
                           }}
-                          className="w-full py-1 px-2 text-xs border-gray-300 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(173,100%,25%)]"
+                          className="w-full py-1 px-2 text-sm border-gray-300 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(173,100%,25%)]"
                         >
                           {paymentStatuses.map((status) => (
                             <option key={status.value} value={status.value}>
@@ -511,12 +566,22 @@ const AdminTransportationPayments = () => {
                       </div>
                     </td>
                     <td className="py-3 px-2 text-xs">
-                      <button
-                        onClick={() => handleDeleteOrder(order.id)}
-                        className="text-red-600 cursor-pointer hover:text-red-800 bg-red-50 hover:bg-red-100 px-2 py-1 rounded transition-colors"
-                      >
-                        حذف
-                      </button>
+                      <div className="flex items-center space-x-2 rtl:space-x-reverse">
+                        <button
+                          onClick={() => handleViewDetails(order)}
+                          className="text-blue-600 cursor-pointer hover:text-blue-900 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg transition-colors"
+                          title="عرض تفاصيل الطلب"
+                        >
+                          <FaEye />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteOrder(order.id)}
+                          className="text-red-600 cursor-pointer hover:text-red-900 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors"
+                          title="حذف الطلب"
+                        >
+                          <FaTrash />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -533,12 +598,22 @@ const AdminTransportationPayments = () => {
                 <div className="text-sm font-mono text-gray-500">
                   #{order.id.slice(-8)}
                 </div>
-                <button
-                  onClick={() => handleDeleteOrder(order.id)}
-                  className="text-red-600 cursor-pointer hover:text-red-800 bg-red-50 hover:bg-red-100 px-2 py-1 rounded text-xs"
-                >
-                  حذف
-                </button>
+                <div className="flex items-center space-x-2 rtl:space-x-reverse">
+                  <button
+                    onClick={() => handleViewDetails(order)}
+                    className="text-blue-600 cursor-pointer hover:text-blue-900 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg transition-colors"
+                    title="عرض تفاصيل الطلب"
+                  >
+                    <FaEye />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteOrder(order.id)}
+                    className="text-red-600 cursor-pointer hover:text-red-900 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors"
+                    title="حذف الطلب"
+                  >
+                    <FaTrash />
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
@@ -576,12 +651,13 @@ const AdminTransportationPayments = () => {
                   <strong>إلى:</strong> {order.to || "غير محدد"}
                 </div>
                 <div>
-                  <strong>تاريخ الطلب:</strong>{" "}
-                  {order.createdAt
-                    ? new Date(
-                        order.createdAt.seconds * 1000
-                      ).toLocaleDateString("ar-EG-u-ca-gregory")
-                    : "غير محدد"}
+                  <strong>التاريخ:</strong>{" "}
+                  {(() => {
+                    const { combined } = formatGregorianDateTime(
+                      order.createdAt || order.updatedAt
+                    );
+                    return combined;
+                  })()}
                 </div>
                 {order.receiptImageUrl && (
                   <div>
@@ -713,6 +789,222 @@ const AdminTransportationPayments = () => {
             </div>
           ))}
         </div>
+
+        {/* Transportation Order Details Modal */}
+        {showDetailsModal && selectedOrderDetails && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-bold text-[hsl(173,100%,25%)]">
+                  تفاصيل طلب النقل البري
+                </h2>
+                <button
+                  onClick={() => setShowDetailsModal(false)}
+                  className="text-gray-400 cursor-pointer hover:text-gray-600 text-2xl font-bold w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+                  title="إغلاق"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Customer Information */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                    معلومات العميل
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <span className="font-semibold">اسم العميل:</span>
+                      <p>{getCustomerName(selectedOrderDetails)}</p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">رقم الهاتف:</span>
+                      <p>
+                        {formatPhoneNumber(
+                          getPhoneNumber(selectedOrderDetails)
+                        ).replace(/\s+/g, "")}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">البريد الإلكتروني:</span>
+                      <p>{getCustomerEmail(selectedOrderDetails)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Service Information */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                    معلومات الخدمة
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <span className="font-semibold">نوع الخدمة:</span>
+                      <p>{selectedOrderDetails.serviceType || "غير محدد"}</p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">نوع المركبة:</span>
+                      <p>{selectedOrderDetails.vehicleType || "غير محدد"}</p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">عدد الركاب:</span>
+                      <p>{selectedOrderDetails.passengers || "غير محدد"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Trip Details */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                    تفاصيل الرحلة
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <span className="font-semibold">من:</span>
+                      <p>{selectedOrderDetails.from || "غير محدد"}</p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">إلى:</span>
+                      <p>{selectedOrderDetails.to || "غير محدد"}</p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">تاريخ الرحلة:</span>
+                      <p>{selectedOrderDetails.pickupDate || "غير محدد"}</p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">وقت الرحلة:</span>
+                      <p>{selectedOrderDetails.pickupTime || "غير محدد"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Order Information */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                    معلومات الطلب
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <span className="font-semibold">رقم الطلب:</span>
+                      <p className="font-mono text-sm">
+                        #{selectedOrderDetails.id.slice(-8)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="font-semibold">التاريخ:</span>
+                      <p>
+                        {(() => {
+                          const { combined } = formatGregorianDateTime(
+                            selectedOrderDetails.createdAt ||
+                              selectedOrderDetails.updatedAt
+                          );
+                          return combined;
+                        })()}
+                      </p>
+                    </div>
+                    {selectedOrderDetails.notes && (
+                      <div>
+                        <span className="font-semibold">ملاحظات:</span>
+                        <p className="text-gray-700">
+                          {selectedOrderDetails.notes}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Status */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                    حالة الطلب
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <span className="font-semibold">حالة الطلب:</span>
+                      <div className="mt-1">
+                        <span
+                          className={`inline-block px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap ${
+                            selectedOrderDetails.orderStatus === "completed"
+                              ? "bg-green-100 text-green-800"
+                              : selectedOrderDetails.orderStatus === "confirmed"
+                              ? "bg-blue-100 text-blue-800"
+                              : selectedOrderDetails.orderStatus === "cancelled"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-yellow-100 text-yellow-800"
+                          }`}
+                        >
+                          {orderStatuses.find(
+                            (s) => s.value === selectedOrderDetails.orderStatus
+                          )?.label || selectedOrderDetails.orderStatus}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <span className="font-semibold">حالة الدفع:</span>
+                      <div className="mt-1">
+                        <span
+                          className={`inline-block px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap ${
+                            selectedOrderDetails.paymentStatus === "paid"
+                              ? "bg-green-100 text-green-800"
+                              : selectedOrderDetails.paymentStatus === "unpaid"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-yellow-100 text-yellow-800"
+                          }`}
+                        >
+                          {paymentStatuses.find(
+                            (s) =>
+                              s.value === selectedOrderDetails.paymentStatus
+                          )?.label || selectedOrderDetails.paymentStatus}
+                        </span>
+                      </div>
+                    </div>
+                    {selectedOrderDetails.updatedAt && (
+                      <div>
+                        <span className="font-semibold">آخر تحديث:</span>
+                        <p>
+                          {new Date(
+                            selectedOrderDetails.updatedAt
+                          ).toLocaleString("ar-SA")}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Receipt Image */}
+                {selectedOrderDetails.receiptImageUrl && (
+                  <div>
+                    <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
+                      صورة الإيصال
+                    </h3>
+                    <div className="space-y-3">
+                      <img
+                        src={selectedOrderDetails.receiptImageUrl}
+                        alt="إيصال"
+                        className="w-full max-w-md h-auto rounded-lg cursor-pointer"
+                        onClick={() =>
+                          window.open(
+                            selectedOrderDetails.receiptImageUrl,
+                            "_blank"
+                          )
+                        }
+                      />
+                      <a
+                        href={selectedOrderDetails.receiptImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:text-blue-800 text-sm cursor-pointer"
+                      >
+                        عرض الصورة في نافذة جديدة
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

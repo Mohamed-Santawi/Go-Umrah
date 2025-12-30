@@ -1,9 +1,9 @@
-import React from "react";
+﻿import React from "react";
 import { Helmet } from "react-helmet-async";
 // eslint-disable-next-line no-unused-vars
 import { motion } from "framer-motion";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import hotelsHero from "../assets/islamic/hotels_hero.jpg";
 import makaHotels from "../assets/islamic/makkah_hotels.jpg";
 import madinaHotels from "../assets/islamic/madinah_hotels.jpg";
@@ -125,9 +125,10 @@ const Hotels = () => {
           ))}
         </motion.div>
       </motion.section>
-      <Footer />
+      
     </>
   );
 };
 
 export default Hotels;
+

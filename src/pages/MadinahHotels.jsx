@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+﻿import { useState, useEffect, useRef } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import HotelCard from "../components/HotelCard";
 import {
   FaWifi,
@@ -133,7 +133,7 @@ const MadinahHotels = () => {
 
         setAdminHotels(hotelsData);
       } catch (error) {
-        console.error("Error fetching admin hotels:", error);
+
       } finally {
         setAdminHotelsLoading(false);
       }
@@ -151,10 +151,52 @@ const MadinahHotels = () => {
   };
   const nights = calculateNights();
 
-  // Filter admin hotels by location
-  const filteredHotels = adminHotels.filter(
-    (hotel) => hotel.location === searchFilters.location
-  );
+  // Filter admin hotels by location and availability
+  const filteredHotels = adminHotels.filter((hotel) => {
+    // First filter by location
+    if (hotel.location !== searchFilters.location) {
+      return false;
+    }
+
+    // Then filter by availability dates
+    const { checkIn, checkOut } = searchFilters;
+
+    // If no dates selected, show all hotels
+    if (!checkIn && !checkOut) {
+      return true;
+    }
+
+    // Check if hotel has availability restrictions
+    const availableFrom = hotel.availableFrom;
+    const availableTo = hotel.availableTo;
+
+    // If no availability restrictions, show the hotel
+    if (!availableFrom && !availableTo) {
+      return true;
+    }
+
+    // If user selected check-in date, check if hotel is available
+    if (checkIn) {
+      if (availableFrom && new Date(checkIn) < new Date(availableFrom)) {
+        return false;
+      }
+      if (availableTo && new Date(checkIn) > new Date(availableTo)) {
+        return false;
+      }
+    }
+
+    // If user selected check-out date, check if hotel is available
+    if (checkOut) {
+      if (availableFrom && new Date(checkOut) < new Date(availableFrom)) {
+        return false;
+      }
+      if (availableTo && new Date(checkOut) > new Date(availableTo)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
 
   const today = new Date().toISOString().split("T")[0];
   const getMinCheckOut = () => {
@@ -192,7 +234,14 @@ const MadinahHotels = () => {
       const found = snapshot.docs.find((doc) => doc.id === discountCode.trim());
       if (found) {
         const data = found.data();
-        if (data.category === "الفنادق") {
+        // Handle both old format (single category string) and new format (array)
+        const codeCategories = data.categories && Array.isArray(data.categories)
+          ? data.categories
+          : data.category
+          ? [data.category]
+          : [];
+
+        if (codeCategories.includes("الفنادق")) {
           setDiscountInfo(data);
         } else {
           setDiscountError("كود الخصم غير صالح لهذا القسم");
@@ -607,30 +656,20 @@ const MadinahHotels = () => {
 
               if (hotel.weekendEnabled && hotel.weekendPrices) {
                 // Use direct weekend prices from admin
-                console.log("[DEBUG] Hotel weekend pricing data:", {
-                  hotelId: hotel.id,
-                  weekendEnabled: hotel.weekendEnabled,
-                  roomPrices: hotel.roomPrices,
-                  weekendPrices: hotel.weekendPrices,
-                  roomCounts
-                });
 
                 const normalWeekendTotal =
                   (Number(hotel.roomPrices?.double) || 0) * roomCounts.double +
                   (Number(hotel.roomPrices?.triple) || 0) * roomCounts.triple +
-                  (Number(hotel.roomPrices?.quadruple) || 0) * roomCounts.quadruple;
+                  (Number(hotel.roomPrices?.quadruple) || 0) *
+                    roomCounts.quadruple;
 
                 const weekendTotal =
-                  (Number(hotel.weekendPrices?.double) || 0) * roomCounts.double +
-                  (Number(hotel.weekendPrices?.triple) || 0) * roomCounts.triple +
-                  (Number(hotel.weekendPrices?.quadruple) || 0) * roomCounts.quadruple;
-
-                console.log("[DEBUG] Calculated totals:", {
-                  normalWeekendTotal,
-                  weekendTotal,
-                  normalNights,
-                  weekendNights
-                });
+                  (Number(hotel.weekendPrices?.double) || 0) *
+                    roomCounts.double +
+                  (Number(hotel.weekendPrices?.triple) || 0) *
+                    roomCounts.triple +
+                  (Number(hotel.weekendPrices?.quadruple) || 0) *
+                    roomCounts.quadruple;
 
                 normalPricePerNight = Math.round(normalWeekendTotal);
                 weekendPricePerNight = Math.round(weekendTotal);
@@ -644,9 +683,11 @@ const MadinahHotels = () => {
               // Apply discount if any
               if (discountInfo) {
                 if (discountInfo.type === "percent") {
+                  // Apply percentage discount to the total stay price
                   totalStay = Math.round(
                     totalStay * (1 - discountInfo.value / 100)
                   );
+                  // Recalculate per-night prices proportionally
                   normalPricePerNight = Math.round(
                     normalPricePerNight * (1 - discountInfo.value / 100)
                   );
@@ -654,22 +695,46 @@ const MadinahHotels = () => {
                     weekendPricePerNight * (1 - discountInfo.value / 100)
                   );
                 } else {
-                  const discountPerNight = Math.round(
-                    discountInfo.value / nights
-                  );
+                  // Apply fixed amount discount to the total stay price
                   totalStay = Math.max(0, totalStay - discountInfo.value);
-                  normalPricePerNight = Math.max(
-                    0,
-                    normalPricePerNight - discountPerNight
+                  // Recalculate per-night prices proportionally based on the discount applied
+                  const discountRatio =
+                    totalStay /
+                    (normalPricePerNight * normalNights +
+                      weekendPricePerNight * weekendNights);
+                  normalPricePerNight = Math.round(
+                    normalPricePerNight * discountRatio
                   );
-                  weekendPricePerNight = Math.max(
-                    0,
-                    weekendPricePerNight - discountPerNight
+                  weekendPricePerNight = Math.round(
+                    weekendPricePerNight * discountRatio
                   );
                 }
               }
 
-              const originalStay = Math.round(totalPricePerNight) * nights;
+              // Calculate original stay price (before discount) for display purposes
+              let originalStay = 0;
+              if (hotel.weekendEnabled && hotel.weekendPrices) {
+                // Calculate original weekend pricing before discount
+                const originalNormalTotal =
+                  (Number(hotel.roomPrices?.double) || 0) * roomCounts.double +
+                  (Number(hotel.roomPrices?.triple) || 0) * roomCounts.triple +
+                  (Number(hotel.roomPrices?.quadruple) || 0) *
+                    roomCounts.quadruple;
+
+                const originalWeekendTotal =
+                  (Number(hotel.weekendPrices?.double) || 0) *
+                    roomCounts.double +
+                  (Number(hotel.weekendPrices?.triple) || 0) *
+                    roomCounts.triple +
+                  (Number(hotel.weekendPrices?.quadruple) || 0) *
+                    roomCounts.quadruple;
+
+                originalStay =
+                  Math.round(originalNormalTotal) * normalNights +
+                  Math.round(originalWeekendTotal) * weekendNights;
+              } else {
+                originalStay = Math.round(totalPricePerNight) * nights;
+              }
 
               return (
                 <HotelCard
@@ -679,7 +744,7 @@ const MadinahHotels = () => {
                     amenities: hotel.amenities || [],
                     options: Array.isArray(hotel.options) ? hotel.options : [],
                     price: totalStay,
-                    originalPrice: originalStay,
+                    originalPrice: discountInfo ? originalStay : undefined,
                     discountInfo,
                     pricingDetails: {
                       normalNights,
@@ -698,7 +763,6 @@ const MadinahHotels = () => {
           </div>
         )}
       </div>
-      <Footer />
     </div>
   );
 };

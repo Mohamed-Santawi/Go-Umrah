@@ -12,6 +12,10 @@ import {
 import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
 import { getFormFields } from "../services/formFieldsApi";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase/config";
+import { useLocation } from "react-router-dom";
 import {
   getAdminFieldValues,
   saveAdminFieldValues,
@@ -40,17 +44,38 @@ const AdminFieldValues = () => {
     { value: "visa", label: "التأشيرات", icon: "📋" },
   ];
 
+  const location = useLocation();
+
   useEffect(() => {
-    if (!currentUser || currentUser.email !== "taw3iaaa@gmail.com") {
-      navigate("/admin/login");
-      return;
-    }
-    loadAdminFields();
-    loadSavedValues();
-    if (selectedCategory === "visa") {
-      loadVisaTypes();
-    }
-  }, [currentUser, navigate, selectedCategory]); // Remove selectedVisaType from dependencies
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, load data
+      loadAdminFields();
+      loadSavedValues();
+      if (selectedCategory === "visa") {
+        loadVisaTypes();
+      }
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname, selectedCategory]);
 
   // Separate useEffect to handle visa type changes
   useEffect(() => {
@@ -62,10 +87,39 @@ const AdminFieldValues = () => {
   const loadAdminFields = async () => {
     try {
       setLoading(true);
-      const fields = await getFormFields(selectedCategory);
-      // Filter only admin fields
+
+      // For visa category, load fields from individual documents (like AdminVisaFormFields does)
+      let fields = [];
+      if (selectedCategory === "visa") {
+        // Load fields from individual documents
+        const basicFieldsQuery = await getDocs(
+          collection(db, "visaFormFields")
+        );
+        const basicFieldsData = basicFieldsQuery.docs
+          .map((doc) => ({ id: doc.id, ...doc.data() }))
+          .filter((field) => field.id !== "config") // Exclude config document
+          .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+
+        // Also load from config document if it exists
+        const configDoc = await getDoc(doc(db, "visaFormFields", "config"));
+        let customFieldsData = [];
+        if (configDoc.exists()) {
+          customFieldsData = configDoc.data().fields || [];
+        }
+
+        fields = [...basicFieldsData, ...customFieldsData];
+      } else {
+        // For other categories, use the standard getFormFields
+        fields = await getFormFields(selectedCategory);
+      }
+
+      // Filter only admin fields, including price and info fields
       const adminOnlyFields = fields.filter(
-        (field) => field.isAdminField || field.type.startsWith("admin_")
+        (field) =>
+          field.isAdminField ||
+          field.type?.startsWith("admin_") ||
+          field.type === "price" ||
+          field.type === "info"
       );
       setAdminFields(adminOnlyFields);
 
@@ -81,7 +135,6 @@ const AdminFieldValues = () => {
       });
       setFieldValues(initialValues);
     } catch (error) {
-      console.error("Error loading admin fields:", error);
     } finally {
       setLoading(false);
     }
@@ -101,7 +154,6 @@ const AdminFieldValues = () => {
         setSavedValues(values);
       }
     } catch (error) {
-      console.error("Error loading saved values:", error);
       setSavedValues([]);
     }
   };
@@ -115,7 +167,6 @@ const AdminFieldValues = () => {
       }));
       setVisaTypes(visasData.sort((a, b) => (a.order || 0) - (b.order || 0)));
     } catch (error) {
-      console.error("Error loading visa types:", error);
       setVisaTypes([]);
     }
   };
@@ -195,7 +246,6 @@ const AdminFieldValues = () => {
 
       alert("تم إضافة القيم بنجاح!");
     } catch (error) {
-      console.error("Error adding values:", error);
       alert("حدث خطأ أثناء إضافة القيم");
     } finally {
       setSaving(false);
@@ -230,7 +280,6 @@ const AdminFieldValues = () => {
 
         alert("تم حذف القيم بنجاح!");
       } catch (error) {
-        console.error("Error deleting values:", error);
         alert("حدث خطأ أثناء حذف القيم");
       }
     }
@@ -256,12 +305,24 @@ const AdminFieldValues = () => {
       case "admin_number":
       case "admin_price":
       case "admin_discount":
+      case "price":
         return (
           <input
             type="number"
             value={value}
             onChange={(e) => handleFieldChange(fieldId, Number(e.target.value))}
             placeholder={field.placeholder || field.label}
+            className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:outline-none"
+          />
+        );
+
+      case "info":
+        return (
+          <textarea
+            value={value}
+            onChange={(e) => handleFieldChange(fieldId, e.target.value)}
+            placeholder={field.placeholder || field.label}
+            rows={3}
             className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:outline-none"
           />
         );

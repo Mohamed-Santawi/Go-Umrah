@@ -8,12 +8,13 @@ const initialCategories = [
   {
     name: "رحلات عمرة كاملة",
     slug: "complete",
-    description: "باقات شاملة تتضمن التأشيرة والطيران والإقامة والمواصلات وزيارة المعالم",
+    description:
+      "باقات شاملة تتضمن التأشيرة والطيران والإقامة والمواصلات وزيارة المعالم",
     imageUrl: "", // Add your image URL here
     imagePath: "",
   },
   {
-    name: "رحلات عمرة ترانزيت", 
+    name: "رحلات عمرة ترانزيت",
     slug: "transit",
     description: "باقات مخصصة للمسافرين العابرين عبر المملكة العربية السعودية",
     imageUrl: "", // Add your image URL here
@@ -21,8 +22,9 @@ const initialCategories = [
   },
   {
     name: "رحلات عمرة مرنة",
-    slug: "flexible", 
-    description: "عمرة مرنة يمكنك تخصيصها حسب رغبتك من حيث المدة، الفندق، والخدمات، بما يتناسب مع ميزانيتك",
+    slug: "flexible",
+    description:
+      "عمرة مرنة يمكنك تخصيصها حسب رغبتك من حيث المدة، الفندق، والخدمات، بما يتناسب مع ميزانيتك",
     imageUrl: "", // Add your image URL here
     imagePath: "",
   },
@@ -33,13 +35,13 @@ export const addInitialCategories = async () => {
     for (const category of initialCategories) {
       await addDoc(collection(db, "categories"), {
         ...category,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       });
     }
-    console.log("Initial categories added successfully!");
+
   } catch (error) {
-    console.error("Error adding initial categories:", error);
+
   }
 };
 

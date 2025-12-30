@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage } from "../firebase/config";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
 import {
   collection,
   addDoc,
@@ -26,10 +27,9 @@ import {
   FaUtensils,
 } from "react-icons/fa";
 
-const ADMIN_EMAIL = "taw3iaaa@gmail.com";
-
 const AdminAttractions = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [attractions, setAttractions] = useState([]);
   const [tours, setTours] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,18 +67,31 @@ const AdminAttractions = () => {
   });
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (!user || user.email !== ADMIN_EMAIL) {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
         navigate("/admin/login");
+        return;
       }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch data
+      fetchAttractions();
+      fetchTours();
     });
     return () => unsubscribe();
-  }, [navigate]);
-
-  useEffect(() => {
-    fetchAttractions();
-    fetchTours();
-  }, []);
+  }, [navigate, location.pathname]);
 
   const fetchAttractions = async () => {
     try {
@@ -89,7 +102,7 @@ const AdminAttractions = () => {
       }));
       setAttractions(attractionsData);
     } catch (error) {
-      console.error("Error fetching attractions:", error);
+
     } finally {
       setLoading(false);
     }
@@ -104,7 +117,7 @@ const AdminAttractions = () => {
       }));
       setTours(toursData);
     } catch (error) {
-      console.error("Error fetching tours:", error);
+
     }
   };
 
@@ -121,11 +134,14 @@ const AdminAttractions = () => {
         address: attractionFormData.address,
         category: attractionFormData.category,
         imageUrl: attractionFormData.imageUrl,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
       };
 
       if (editingAttraction) {
-        await updateDoc(doc(db, "attractions", editingAttraction.id), attractionData);
+        await updateDoc(
+          doc(db, "attractions", editingAttraction.id),
+          attractionData
+        );
       } else {
         await addDoc(collection(db, "attractions"), attractionData);
       }
@@ -133,7 +149,7 @@ const AdminAttractions = () => {
       resetAttractionForm();
       fetchAttractions();
     } catch (error) {
-      console.error("Error saving attraction:", error);
+
     } finally {
       setLoading(false);
     }
@@ -153,7 +169,7 @@ const AdminAttractions = () => {
         features: tourFormData.features,
         tripDate: tourFormData.tripDate,
         tripTime: tourFormData.tripTime,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
       };
 
       if (editingTour) {
@@ -165,7 +181,7 @@ const AdminAttractions = () => {
       resetTourForm();
       fetchTours();
     } catch (error) {
-      console.error("Error saving tour:", error);
+
     } finally {
       setLoading(false);
     }
@@ -214,7 +230,7 @@ const AdminAttractions = () => {
         await deleteDoc(doc(db, "attractions", id));
         fetchAttractions();
       } catch (error) {
-        console.error("Error deleting attraction:", error);
+
       }
     }
   };
@@ -225,7 +241,7 @@ const AdminAttractions = () => {
         await deleteDoc(doc(db, "tours", id));
         fetchTours();
       } catch (error) {
-        console.error("Error deleting tour:", error);
+
       }
     }
   };
@@ -266,32 +282,34 @@ const AdminAttractions = () => {
   };
 
   const updateTourFeature = (index, field, value) => {
-    setTourFormData(prev => ({
+    setTourFormData((prev) => ({
       ...prev,
       features: prev.features.map((feature, i) =>
         i === index ? { ...feature, [field]: value } : feature
-      )
+      ),
     }));
   };
 
   const addTourFeature = () => {
-    setTourFormData(prev => ({
+    setTourFormData((prev) => ({
       ...prev,
-      features: [...prev.features, { icon: "users", text: "" }]
+      features: [...prev.features, { icon: "users", text: "" }],
     }));
   };
 
   const removeTourFeature = (index) => {
-    setTourFormData(prev => ({
+    setTourFormData((prev) => ({
       ...prev,
-      features: prev.features.filter((_, i) => i !== index)
+      features: prev.features.filter((_, i) => i !== index),
     }));
   };
 
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-[hsl(173,100%,25%)]">إدارة المزارات والجولات</h1>
+        <h1 className="text-3xl font-bold text-[hsl(173,100%,25%)]">
+          إدارة المزارات والجولات
+        </h1>
         <div className="flex gap-2">
           <button
             onClick={() => {
@@ -356,7 +374,10 @@ const AdminAttractions = () => {
                       type="text"
                       value={attractionFormData.name}
                       onChange={(e) =>
-                        setAttractionFormData({ ...attractionFormData, name: e.target.value })
+                        setAttractionFormData({
+                          ...attractionFormData,
+                          name: e.target.value,
+                        })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
                       required
@@ -369,7 +390,10 @@ const AdminAttractions = () => {
                     <select
                       value={attractionFormData.location}
                       onChange={(e) =>
-                        setAttractionFormData({ ...attractionFormData, location: e.target.value })
+                        setAttractionFormData({
+                          ...attractionFormData,
+                          location: e.target.value,
+                        })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
                       required
@@ -386,7 +410,10 @@ const AdminAttractions = () => {
                     <select
                       value={attractionFormData.category}
                       onChange={(e) =>
-                        setAttractionFormData({ ...attractionFormData, category: e.target.value })
+                        setAttractionFormData({
+                          ...attractionFormData,
+                          category: e.target.value,
+                        })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
                       required
@@ -406,7 +433,10 @@ const AdminAttractions = () => {
                       type="text"
                       value={attractionFormData.visitingHours}
                       onChange={(e) =>
-                        setAttractionFormData({ ...attractionFormData, visitingHours: e.target.value })
+                        setAttractionFormData({
+                          ...attractionFormData,
+                          visitingHours: e.target.value,
+                        })
                       }
                       placeholder="مثال: 8 صباحاً - 6 مساءً"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
@@ -422,7 +452,10 @@ const AdminAttractions = () => {
                     type="text"
                     value={attractionFormData.address}
                     onChange={(e) =>
-                      setAttractionFormData({ ...attractionFormData, address: e.target.value })
+                      setAttractionFormData({
+                        ...attractionFormData,
+                        address: e.target.value,
+                      })
                     }
                     placeholder="مثال: جبل النور، مكة المكرمة"
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
@@ -436,7 +469,10 @@ const AdminAttractions = () => {
                   <textarea
                     value={attractionFormData.description}
                     onChange={(e) =>
-                      setAttractionFormData({ ...attractionFormData, description: e.target.value })
+                      setAttractionFormData({
+                        ...attractionFormData,
+                        description: e.target.value,
+                      })
                     }
                     rows="4"
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
@@ -449,7 +485,11 @@ const AdminAttractions = () => {
                   </label>
                   <ImageUploader
                     onImageUpload={(imageUrl, imagePath) =>
-                      setAttractionFormData({ ...attractionFormData, imageUrl, imagePath })
+                      setAttractionFormData({
+                        ...attractionFormData,
+                        imageUrl,
+                        imagePath,
+                      })
                     }
                     currentImageUrl={attractionFormData.imageUrl}
                     uploadPath="attractions"
@@ -462,7 +502,11 @@ const AdminAttractions = () => {
                     disabled={loading}
                     className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded-md hover:bg-green-800 transition-colors disabled:opacity-50"
                   >
-                    {loading ? "جاري الحفظ..." : editingAttraction ? "تحديث" : "حفظ"}
+                    {loading
+                      ? "جاري الحفظ..."
+                      : editingAttraction
+                      ? "تحديث"
+                      : "حفظ"}
                   </button>
                   <button
                     type="button"
@@ -489,7 +533,10 @@ const AdminAttractions = () => {
                 >
                   <div className="relative">
                     <img
-                      src={attraction.imageUrl || "https://via.placeholder.com/300x200"}
+                      src={
+                        attraction.imageUrl ||
+                        "https://via.placeholder.com/300x200"
+                      }
                       alt={attraction.name}
                       className="w-full h-48 object-cover"
                     />
@@ -566,7 +613,10 @@ const AdminAttractions = () => {
                       type="text"
                       value={tourFormData.title}
                       onChange={(e) =>
-                        setTourFormData({ ...tourFormData, title: e.target.value })
+                        setTourFormData({
+                          ...tourFormData,
+                          title: e.target.value,
+                        })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
                       required
@@ -580,7 +630,10 @@ const AdminAttractions = () => {
                       type="text"
                       value={tourFormData.duration}
                       onChange={(e) =>
-                        setTourFormData({ ...tourFormData, duration: e.target.value })
+                        setTourFormData({
+                          ...tourFormData,
+                          duration: e.target.value,
+                        })
                       }
                       placeholder="مثال: 6 ساعات"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
@@ -595,7 +648,10 @@ const AdminAttractions = () => {
                       type="number"
                       value={tourFormData.price}
                       onChange={(e) =>
-                        setTourFormData({ ...tourFormData, price: e.target.value })
+                        setTourFormData({
+                          ...tourFormData,
+                          price: e.target.value,
+                        })
                       }
                       placeholder="مثال: 300"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
@@ -603,21 +659,35 @@ const AdminAttractions = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">تاريخ الرحلة</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      تاريخ الرحلة
+                    </label>
                     <input
                       type="date"
                       value={tourFormData.tripDate}
-                      onChange={(e) => setTourFormData({ ...tourFormData, tripDate: e.target.value })}
+                      onChange={(e) =>
+                        setTourFormData({
+                          ...tourFormData,
+                          tripDate: e.target.value,
+                        })
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">وقت الرحلة</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      وقت الرحلة
+                    </label>
                     <input
                       type="time"
                       value={tourFormData.tripTime}
-                      onChange={(e) => setTourFormData({ ...tourFormData, tripTime: e.target.value })}
+                      onChange={(e) =>
+                        setTourFormData({
+                          ...tourFormData,
+                          tripTime: e.target.value,
+                        })
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
                       required
                     />
@@ -630,7 +700,10 @@ const AdminAttractions = () => {
                   <textarea
                     value={tourFormData.description}
                     onChange={(e) =>
-                      setTourFormData({ ...tourFormData, description: e.target.value })
+                      setTourFormData({
+                        ...tourFormData,
+                        description: e.target.value,
+                      })
                     }
                     rows="4"
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)]"
@@ -661,7 +734,9 @@ const AdminAttractions = () => {
                       <div key={index} className="flex gap-2 items-center">
                         <select
                           value={feature.icon}
-                          onChange={(e) => updateTourFeature(index, "icon", e.target.value)}
+                          onChange={(e) =>
+                            updateTourFeature(index, "icon", e.target.value)
+                          }
                           className="px-2 py-1 border border-gray-300 rounded text-sm"
                         >
                           <option value="users">مجموعة صغيرة</option>
@@ -671,7 +746,9 @@ const AdminAttractions = () => {
                         <input
                           type="text"
                           value={feature.text}
-                          onChange={(e) => updateTourFeature(index, "text", e.target.value)}
+                          onChange={(e) =>
+                            updateTourFeature(index, "text", e.target.value)
+                          }
                           placeholder="نص الميزة"
                           className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm"
                         />
@@ -727,7 +804,9 @@ const AdminAttractions = () => {
                 >
                   <div className="relative">
                     <img
-                      src={tour.imageUrl || "https://via.placeholder.com/300x200"}
+                      src={
+                        tour.imageUrl || "https://via.placeholder.com/300x200"
+                      }
                       alt={tour.title}
                       className="w-full h-48 object-cover"
                     />
@@ -744,14 +823,24 @@ const AdminAttractions = () => {
                       {tour.description}
                     </p>
                     <div className="space-y-1 mb-4">
-                      {tour.features && tour.features.map((feature, index) => (
-                        <div key={index} className="flex items-center gap-2 text-sm text-gray-500">
-                          {feature.icon === 'users' && <FaUsers className="text-[hsl(173,100%,25%)]" />}
-                          {feature.icon === 'bus' && <FaBusAlt className="text-[hsl(173,100%,25%)]" />}
-                          {feature.icon === 'food' && <FaUtensils className="text-[hsl(173,100%,25%)]" />}
-                          <span>{feature.text}</span>
-                        </div>
-                      ))}
+                      {tour.features &&
+                        tour.features.map((feature, index) => (
+                          <div
+                            key={index}
+                            className="flex items-center gap-2 text-sm text-gray-500"
+                          >
+                            {feature.icon === "users" && (
+                              <FaUsers className="text-[hsl(173,100%,25%)]" />
+                            )}
+                            {feature.icon === "bus" && (
+                              <FaBusAlt className="text-[hsl(173,100%,25%)]" />
+                            )}
+                            {feature.icon === "food" && (
+                              <FaUtensils className="text-[hsl(173,100%,25%)]" />
+                            )}
+                            <span>{feature.text}</span>
+                          </div>
+                        ))}
                     </div>
                     <div className="text-center mb-4">
                       <span className="text-lg font-bold text-[hsl(173,100%,25%)]">

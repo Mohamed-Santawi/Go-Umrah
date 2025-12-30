@@ -95,7 +95,6 @@ const AdminFormFieldsConfig = ({ category }) => {
     try {
       setLoading(true);
       if (!config || !config.collection) {
-        console.error("Invalid category configuration:", category);
         setFields([]);
         return;
       }
@@ -106,7 +105,6 @@ const AdminFormFieldsConfig = ({ category }) => {
         setFields([]);
       }
     } catch (error) {
-      console.error("Error loading fields:", error);
       setFields([]);
     } finally {
       setLoading(false);
@@ -127,7 +125,6 @@ const AdminFormFieldsConfig = ({ category }) => {
       });
       alert("تم حفظ الحقول بنجاح");
     } catch (error) {
-      console.error("Error saving fields:", error);
       alert("حدث خطأ أثناء حفظ الحقول");
     } finally {
       setSaving(false);
@@ -245,14 +242,14 @@ const AdminFormFieldsConfig = ({ category }) => {
             <div className="flex gap-2">
               <button
                 onClick={() => setShowAddField(true)}
-                className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition-colors flex items-center gap-2"
+                className="bg-green-500 cursor-pointer text-white px-4 py-2 rounded-lg hover:bg-green-600 transition-colors flex items-center gap-2"
               >
                 <FaPlus /> إضافة حقل جديد
               </button>
               <button
                 onClick={saveFields}
                 disabled={saving}
-                className="bg-[hsl(173,100%,25%)] text-white px-4 py-2 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors flex items-center gap-2 disabled:opacity-50"
+                className="bg-[hsl(173,100%,25%)] cursor-pointer text-white px-4 py-2 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors flex items-center gap-2 disabled:opacity-50"
               >
                 <FaSave /> {saving ? "جاري الحفظ..." : "حفظ التغييرات"}
               </button>
@@ -264,7 +261,7 @@ const AdminFormFieldsConfig = ({ category }) => {
               <p className="text-lg mb-4">لا توجد حقول مخصصة</p>
               <button
                 onClick={() => setShowAddField(true)}
-                className="bg-[hsl(173,100%,25%)] text-white px-6 py-3 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors"
+                className="bg-[hsl(173,100%,25%)] cursor-pointer text-white px-6 py-3 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors"
               >
                 إضافة أول حقل
               </button>
@@ -307,14 +304,14 @@ const AdminFormFieldsConfig = ({ category }) => {
                       <button
                         onClick={() => moveField(field.id, "up")}
                         disabled={index === 0}
-                        className="p-1 text-gray-500 hover:text-[hsl(173,100%,25%)] disabled:opacity-30"
+                        className="p-1 text-gray-500 cursor-pointer hover:text-[hsl(173,100%,25%)] disabled:opacity-30"
                       >
                         ↑
                       </button>
                       <button
                         onClick={() => moveField(field.id, "down")}
                         disabled={index === fields.length - 1}
-                        className="p-1 text-gray-500 hover:text-[hsl(173,100%,25%)] disabled:opacity-30"
+                        className="p-1 text-gray-500 cursor-pointer hover:text-[hsl(173,100%,25%)] disabled:opacity-30"
                       >
                         ↓
                       </button>
@@ -324,13 +321,13 @@ const AdminFormFieldsConfig = ({ category }) => {
                             editingField === field.id ? null : field.id
                           )
                         }
-                        className="p-1 text-blue-600 hover:text-blue-800"
+                        className="p-1 text-blue-600 cursor-pointer hover:text-blue-800"
                       >
                         <FaEdit />
                       </button>
                       <button
                         onClick={() => deleteField(field.id)}
-                        className="p-1 text-red-600 hover:text-red-800"
+                        className="p-1 text-red-600 cursor-pointer hover:text-red-800"
                       >
                         <FaTrash />
                       </button>
@@ -478,7 +475,7 @@ const AdminFormFieldsConfig = ({ category }) => {
                             </label>
                             <button
                               onClick={() => addOption(field.id)}
-                              className="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600"
+                              className="bg-green-500 cursor-pointer text-white px-3 py-1 rounded text-sm hover:bg-green-600"
                             >
                               <FaPlus className="inline mr-1" /> إضافة خيار
                             </button>
@@ -516,7 +513,7 @@ const AdminFormFieldsConfig = ({ category }) => {
                                     onClick={() =>
                                       deleteOption(field.id, optionIndex)
                                     }
-                                    className="p-2 text-red-600 hover:text-red-800"
+                                    className="p-2 text-red-600 cursor-pointer hover:text-red-800"
                                   >
                                     <FaTrash />
                                   </button>
@@ -530,7 +527,7 @@ const AdminFormFieldsConfig = ({ category }) => {
                       <div className="mt-4 flex justify-end">
                         <button
                           onClick={() => setEditingField(null)}
-                          className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors flex items-center gap-2"
+                          className="bg-gray-500 text-white cursor-pointer px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors flex items-center gap-2"
                         >
                           <FaTimes /> إغلاق
                         </button>
@@ -583,7 +580,7 @@ const AdminFormFieldsConfig = ({ category }) => {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setShowAddField(false)}
-                    className="flex-1 bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors"
+                    className="flex-1 bg-gray-500 text-white cursor-pointer px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors"
                   >
                     إلغاء
                   </button>

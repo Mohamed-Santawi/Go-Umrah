@@ -1,11 +1,15 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
-import { motion } from "framer-motion";
+
 import { FaEye, FaImage, FaTimes } from "react-icons/fa";
+import {
+  formatPrice,
+  formatDateArabic,
+  calculateCreationOrder,
+} from "../utils/orderUtils";
 
 const statusMessages = {
   pending: {
@@ -64,51 +68,12 @@ const UserOrders = () => {
   const [selectedImage, setSelectedImage] = useState(null);
   const { currentUser } = useAuth();
 
-  // Generate sequential order ID with specific prefixes
-  const generateOrderId = (order, index) => {
-    const number = (index + 1).toString().padStart(2, "0");
-
-    switch (order.productType) {
-      case "flight_search":
-        return `GF${number}`;
-      case "hotel":
-        return `GH${number}`;
-      case "trip":
-        return `GU${number}`;
-      case "visa":
-        return `GV${number}`;
-      case "transportation":
-        return `GT${number}`;
-      case "attraction":
-        return `GA${number}`;
-      case "store":
-        return `GS${number}`;
-      default:
-        return `GO${number}`; // General orders
-    }
-  };
-
   // Helper function to safely get values with fallback
   const getSafeValue = (value, fallback = "-") => {
     if (value === null || value === undefined || value === "") {
       return fallback;
     }
     return value;
-  };
-
-  // Helper function to format price
-  const formatPrice = (order) => {
-    if (!order.totalPrice) return "-";
-
-    if (order.selectedBank === "egyptian") {
-      const exchangeRate = order.exchangeRate || 8.5;
-      const egyptianPrice = (order.totalPrice * exchangeRate).toLocaleString(
-        "ar-EG"
-      );
-      return `${egyptianPrice} جنيه`;
-    }
-
-    return `${order.totalPrice} ر.س`;
   };
 
   useEffect(() => {
@@ -137,18 +102,23 @@ const UserOrders = () => {
 
         const ordersSnapshot = await getDocs(ordersQuery);
 
+        ordersSnapshot.docs.forEach((doc, index) => {
+          const data = doc.data();
+
+        });
+
         if (mounted) {
           const ordersData = ordersSnapshot.docs
             .map((doc) => ({
               id: doc.id,
               ...doc.data(),
             }))
-            // Only include orders that have a receipt if status is pending_review
-            .filter((order) =>
-              order.paymentStatus === "pending_review"
-                ? order.receiptImage
-                : true
-            )
+            // Include all orders regardless of receipt status
+            // .filter((order) =>
+            //   order.paymentStatus === "pending_review"
+            //     ? order.receiptImage
+            //     : true
+            // )
             // Sort by createdAt in descending order (newest first)
             .sort((a, b) => {
               const dateA = new Date(a.createdAt);
@@ -156,11 +126,96 @@ const UserOrders = () => {
               return dateB - dateA; // Newest first
             });
 
-          setOrders(ordersData);
+          ordersData.forEach((order, index) => {
+
+          });
+
+          // Calculate creation order for each order based on creation time
+          // For each order type, get ALL orders of that type to calculate correct creation order
+          const ordersWithCreationOrder = await Promise.all(
+            ordersData.map(async (order) => {
+              const productType = order.productType || "store";
+
+              // For Hajj products, use the same logic as AdminAlhajFormSubmissions
+              if (order.isHajjProduct && productType === "trip") {
+
+                const allHajjBookingsQuery = query(
+                  collection(db, "bookings"),
+                  where("productType", "==", "trip"),
+                  where("isHajjProduct", "==", true)
+                );
+                const allHajjBookingsSnapshot = await getDocs(
+                  allHajjBookingsQuery
+                );
+                const allHajjBookings = allHajjBookingsSnapshot.docs.map(
+                  (doc) => ({
+                    id: doc.id,
+                    ...doc.data(),
+                  })
+                );
+
+                const creationOrder = calculateCreationOrder(
+                  order.id,
+                  allHajjBookings
+                );
+
+                return { ...order, creationOrder };
+              }
+
+              // For Umrah products, use specific Umrah query
+              if (order.isUmrahProduct && productType === "trip") {
+
+                const allUmrahBookingsQuery = query(
+                  collection(db, "bookings"),
+                  where("productType", "==", "trip"),
+                  where("isUmrahProduct", "==", true)
+                );
+                const allUmrahBookingsSnapshot = await getDocs(
+                  allUmrahBookingsQuery
+                );
+                const allUmrahBookings = allUmrahBookingsSnapshot.docs.map(
+                  (doc) => ({
+                    id: doc.id,
+                    ...doc.data(),
+                  })
+                );
+
+                const creationOrder = calculateCreationOrder(
+                  order.id,
+                  allUmrahBookings
+                );
+
+                return { ...order, creationOrder };
+              }
+
+              // For other product types, use the original logic but ensure consistency
+
+              const sameTypeOrdersQuery = query(
+                collection(db, "bookings"),
+                where("productType", "==", productType)
+              );
+              const sameTypeOrdersSnapshot = await getDocs(sameTypeOrdersQuery);
+              const sameTypeOrders = sameTypeOrdersSnapshot.docs.map(
+                (docSnapshot) => ({
+                  id: docSnapshot.id,
+                  ...docSnapshot.data(),
+                })
+              );
+
+              const creationOrder = calculateCreationOrder(
+                order.id,
+                sameTypeOrders
+              );
+
+              return { ...order, creationOrder };
+            })
+          );
+
+          setOrders(ordersWithCreationOrder);
           setError("");
         }
       } catch (err) {
-        console.error("Error fetching orders:", err);
+
         if (mounted) {
           setError("حدث خطأ في تحميل الطلبات");
         }
@@ -190,7 +245,6 @@ const UserOrders = () => {
         <div className="flex justify-center items-center min-h-screen">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[hsl(173,100%,25%)]"></div>
         </div>
-        <Footer />
       </>
     );
   }
@@ -199,18 +253,7 @@ const UserOrders = () => {
     <>
       <Header />
       <div className="container mx-auto px-4 py-8 min-h-screen mt-20 mb-12">
-        <motion.div
-          initial={{ opacity: 0, y: 100, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{
-            duration: 1.5,
-            ease: [0.43, 0.13, 0.23, 0.96], // Custom easing curve for smoother motion
-            delay: 0.3, // Add a slight delay for better effect
-            opacity: { duration: 2 }, // Fade in takes longer
-            scale: { duration: 1.8 }, // Scale animation is slower
-          }}
-          className="max-w-4xl mx-auto"
-        >
+        <div className="max-w-4xl mx-auto">
           <h1 className="text-4xl font-bold mb-12 text-center text-[hsl(173,100%,25%)] relative">
             طلباتي
             <span className="absolute bottom-[-20px] left-1/2 transform -translate-x-1/2 w-20 h-[3px] bg-[hsl(45,85%,60%)]"></span>
@@ -226,11 +269,9 @@ const UserOrders = () => {
             </div>
           ) : (
             <div className="space-y-6">
-              {orders.map((order, index) => (
-                <motion.div
+              {orders.map((order, _index) => (
+                <div
                   key={order.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
                   className="bg-white rounded-lg shadow-lg p-6"
                 >
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,17 +282,15 @@ const UserOrders = () => {
                       </h3>
                       <div className="space-y-2">
                         <p>
-                          <span className="font-medium">رقم الطلب:</span>{" "}
-                          <span className="text-gray-600 font-mono">
-                            {generateOrderId(order, index)}
-                          </span>
-                        </p>
-                        <p>
                           <span className="font-medium">
                             {order.productType === "hotel"
                               ? "الفندق:"
                               : order.productType === "trip"
-                              ? "الرحلة:"
+                              ? order.isHajjProduct
+                                ? "الحج:"
+                                : order.isUmrahProduct
+                                ? "العمرة:"
+                                : "الرحلة:"
                               : order.productType === "visa"
                               ? "التأشيرة:"
                               : order.productType === "transportation"
@@ -310,6 +349,33 @@ const UserOrders = () => {
                                   {getSafeValue(
                                     order.tripFormData["نوع الحجز"]
                                   )}
+                                </span>
+                              </p>
+                            )}
+                          </>
+                        )}
+                        {order.productType === "trip" && order.hajjFormData && (
+                          <>
+                            {order.hajjFormData["اسم الحاج"] && (
+                              <p>
+                                <span className="font-medium">اسم الحاج:</span>{" "}
+                                <span className="text-gray-600">
+                                  {getSafeValue(
+                                    order.hajjFormData["اسم الحاج"]
+                                  )}
+                                </span>
+                              </p>
+                            )}
+                            {order.hajjCategory && (
+                              <p>
+                                <span className="font-medium">نوع الحج:</span>{" "}
+                                <span className="text-gray-600">
+                                  {order.hajjCategory === "hajj_domestic"
+                                    ? "حج الداخل"
+                                    : order.hajjCategory ===
+                                      "hajj_international"
+                                    ? "حج الخارج"
+                                    : getSafeValue(order.hajjCategory)}
                                 </span>
                               </p>
                             )}
@@ -376,9 +442,7 @@ const UserOrders = () => {
                         <p>
                           <span className="font-medium">تاريخ الطلب:</span>{" "}
                           <span className="text-gray-600">
-                            {new Date(order.createdAt).toLocaleDateString(
-                              "ar-SA"
-                            )}
+                            {formatDateArabic(order.createdAt)}
                           </span>
                         </p>
                       </div>
@@ -427,50 +491,11 @@ const UserOrders = () => {
                       </div>
                     </div>
                   </div>
-
-                  {/* Receipt Image */}
-                  {order.receiptImage && (
-                    <div className="mt-6 pt-6 border-t border-gray-100">
-                      <h3 className="text-lg font-semibold mb-4 text-[hsl(173,100%,25%)]">
-                        صورة الإيصال
-                      </h3>
-                      <button
-                        onClick={() => {
-                          setSelectedImage({
-                            url: order.receiptImage,
-                            name: "إيصال التحويل",
-                            type: "image/jpeg",
-                          });
-                          setShowImageModal(true);
-                        }}
-                        className="inline-block"
-                      >
-                        <img
-                          src={order.receiptImage}
-                          alt="إيصال التحويل"
-                          onError={(e) => {
-                            e.target.onerror = null; // Prevent infinite loop
-                            e.target.src =
-                              "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='M5 21h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2z'/%3E%3Cpath d='M9 9l6 6'/%3E%3Cpath d='M15 9l-6 6'/%3E%3C/svg%3E";
-                            e.target.classList.add("bg-gray-100");
-                            e.target.classList.add("p-4");
-                          }}
-                          className="max-w-xs rounded-lg shadow-md hover:shadow-lg transition-shadow object-cover cursor-pointer"
-                          loading="lazy"
-                        />
-                      </button>
-                      {order.paymentStatus === "pending_review" && (
-                        <p className="mt-2 text-sm text-gray-600">
-                          جاري مراجعة الإيصال من قبل الإدارة
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </motion.div>
+                </div>
               ))}
             </div>
           )}
-        </motion.div>
+        </div>
       </div>
 
       {/* Image Preview Modal */}
@@ -535,8 +560,6 @@ const UserOrders = () => {
           </div>
         </div>
       )}
-
-      <Footer />
     </>
   );
 };

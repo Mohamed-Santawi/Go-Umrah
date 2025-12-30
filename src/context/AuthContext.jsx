@@ -9,7 +9,7 @@ import {
   FacebookAuthProvider,
   signInWithPopup,
 } from "firebase/auth";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase/config";
 import { migrateUserPhoneNumber } from "../utils/userProfileUtils";
 
@@ -60,10 +60,7 @@ export const AuthProvider = ({ children }) => {
             updatedAt: new Date().toISOString(),
           });
         } catch (firestoreError) {
-          console.error(
-            "Error saving user profile to Firestore:",
-            firestoreError
-          );
+
           // Don't fail registration if Firestore save fails
         }
       }
@@ -89,7 +86,7 @@ export const AuthProvider = ({ children }) => {
 
   const loginWithGoogle = async () => {
     try {
-      console.log("Starting Google login...");
+
       const provider = new GoogleAuthProvider();
 
       // Add custom parameters if needed
@@ -97,15 +94,11 @@ export const AuthProvider = ({ children }) => {
         prompt: "select_account",
       });
 
-      console.log("Google provider created, attempting signInWithPopup...");
       const result = await signInWithPopup(auth, provider);
-      console.log("Google login successful:", result.user);
+
       return result.user;
     } catch (error) {
-      console.error("Google login error in AuthContext:", error);
-      console.error("Error code:", error.code);
-      console.error("Error message:", error.message);
-      console.error("Full error object:", error);
+
       throw error;
     }
   };
@@ -134,9 +127,15 @@ export const AuthProvider = ({ children }) => {
         throw new Error("No user logged in");
       }
 
+      // Get the actual Firebase Auth user
+      const authUser = auth.currentUser;
+      if (!authUser) {
+        throw new Error("No authenticated user found");
+      }
+
       // Update Firebase Auth profile if displayName is provided
       if (updates.displayName) {
-        await updateProfile(currentUser, { displayName: updates.displayName });
+        await updateProfile(authUser, { displayName: updates.displayName });
       }
 
       // Update Firestore profile
@@ -155,14 +154,14 @@ export const AuthProvider = ({ children }) => {
       if (userDoc.exists()) {
         const userData = userDoc.data();
         setCurrentUser({
-          ...currentUser,
+          ...authUser,
           ...userData,
         });
       }
 
       return true;
     } catch (error) {
-      console.error("Error updating user profile:", error);
+
       throw error;
     }
   };
@@ -184,7 +183,7 @@ export const AuthProvider = ({ children }) => {
         });
       }
     } catch (error) {
-      console.error("Error ensuring user profile:", error);
+
     }
   };
 
@@ -192,20 +191,8 @@ export const AuthProvider = ({ children }) => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         try {
-          console.log("AuthContext - Firebase Auth User:", {
-            uid: user.uid,
-            email: user.email,
-            displayName: user.displayName,
-            phoneNumber: user.phoneNumber,
-            allProperties: Object.keys(user),
-          });
-
           // Fetch user profile from Firestore
           const userDoc = await getDoc(doc(db, "users", user.uid));
-          console.log("AuthContext - Firestore User Doc:", {
-            exists: userDoc.exists(),
-            data: userDoc.exists() ? userDoc.data() : null,
-          });
 
           if (userDoc.exists()) {
             const userData = userDoc.data();
@@ -218,21 +205,10 @@ export const AuthProvider = ({ children }) => {
               ...userData,
             };
 
-            console.log("AuthContext - Merged User Data:", {
-              uid: mergedUser.uid,
-              email: mergedUser.email,
-              displayName: mergedUser.displayName,
-              phoneNumber: mergedUser.phoneNumber,
-              phone: mergedUser.phone,
-              allProperties: Object.keys(mergedUser),
-            });
-
             setCurrentUser(mergedUser);
           } else {
             // User exists in Auth but not in Firestore, just use Auth data
-            console.log(
-              "AuthContext - No Firestore profile, using Auth data only"
-            );
+
             setCurrentUser(user);
           }
 
@@ -244,7 +220,7 @@ export const AuthProvider = ({ children }) => {
             !userDoc.exists() ||
             (!userDoc.data().phoneNumber && !userDoc.data().phone)
           ) {
-            console.log("AuthContext - Attempting phone number migration");
+
             await migrateUserPhoneNumber(user, db);
             // Refresh user data after migration
             const updatedUserDoc = await getDoc(doc(db, "users", user.uid));
@@ -257,20 +233,54 @@ export const AuthProvider = ({ children }) => {
                 ...updatedUserData,
               };
 
-              console.log("AuthContext - After Migration - Updated User:", {
-                uid: updatedMergedUser.uid,
-                email: updatedMergedUser.email,
-                displayName: updatedMergedUser.displayName,
-                phoneNumber: updatedMergedUser.phoneNumber,
-                phone: updatedMergedUser.phone,
-                allProperties: Object.keys(updatedMergedUser),
-              });
-
               setCurrentUser(updatedMergedUser);
             }
           }
+
+          // Migrate affiliate tracking data from guest session to user document
+          try {
+            const sessionId = localStorage.getItem("guestSessionId");
+            if (sessionId) {
+              const sessionRef = doc(db, "guestSessions", sessionId);
+              const sessionDoc = await getDoc(sessionRef);
+
+              if (sessionDoc.exists()) {
+                const sessionData = sessionDoc.data();
+                const userRef = doc(db, "users", user.uid);
+                const currentUserDoc = await getDoc(userRef);
+                const currentUserData = currentUserDoc.exists() ? currentUserDoc.data() : {};
+
+                // If guest session has affiliate data but user document doesn't, copy it
+                if (sessionData.affiliateCode && !currentUserData.affiliateCode) {
+                  await setDoc(
+                    userRef,
+                    {
+                      affiliateCode: sessionData.affiliateCode,
+                      affiliateId: sessionData.affiliateId || null,
+                      affiliateCodeUpdatedAt: sessionData.affiliateCodeUpdatedAt || serverTimestamp(),
+                      updatedAt: serverTimestamp(),
+                    },
+                    { merge: true }
+                  );
+                  // Refresh user data after migration
+                  const refreshedUserDoc = await getDoc(userRef);
+                  if (refreshedUserDoc.exists()) {
+                    const refreshedUserData = refreshedUserDoc.data();
+                    const refreshedMergedUser = {
+                      ...user,
+                      ...refreshedUserData,
+                    };
+                    setCurrentUser(refreshedMergedUser);
+                  }
+                }
+              }
+            }
+          } catch (affiliateError) {
+            console.error("Error migrating affiliate data:", affiliateError);
+            // Don't fail login if affiliate migration fails
+          }
         } catch (error) {
-          console.error("Error fetching user profile:", error);
+
           // Fallback to just Auth user data
           setCurrentUser(user);
         }

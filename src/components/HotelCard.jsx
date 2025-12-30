@@ -9,20 +9,21 @@ import {
 } from "react-icons/fa";
 import { MdLocationOn } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
+import { useCart } from "../context/CartContext";
 import { motion } from "framer-motion"; // eslint-disable-line no-unused-vars
 
 import { scrollAnimationVariants } from "../utils/useScrollAnimation";
 
 const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
   const navigate = useNavigate();
+  const { addToCart } = useCart();
 
   // Debug log
-  console.log("[DEBUG] HotelCard hotel:", hotel);
-  console.log("[DEBUG] HotelCard options field:", hotel?.options);
+
   if (!hotel.imageUrl) {
-    console.warn("[DEBUG] HotelCard: No imageUrl for hotel", hotel.name, hotel);
+
   } else {
-    console.log("[DEBUG] HotelCard: imageUrl:", hotel.imageUrl);
+
   }
 
   // Calculate total and per-night price based on props
@@ -34,15 +35,6 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
   const [selectedOptionIndexes, setSelectedOptionIndexes] = React.useState([]);
 
   const availableOptions = Array.isArray(hotel.options) ? hotel.options : [];
-  console.log(
-    "[DEBUG] HotelCard availableOptions:",
-    availableOptions,
-    "length:",
-    availableOptions.length,
-    "for hotel:",
-    hotel?.id,
-    hotel?.name
-  );
 
   const selectedOptions = selectedOptionIndexes
     .map((idx) => availableOptions[idx])
@@ -54,7 +46,8 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
     0
   );
 
-  const displayedTotal = (Number(totalPrice) || 0) + extraOptionsTotal;
+  // Calculate total including options
+  let displayedTotal = (Number(totalPrice) || 0) + extraOptionsTotal;
 
   // Weekend breakdown calculation for display
   const [breakdown, setBreakdown] = React.useState(null);
@@ -80,7 +73,7 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
         optionsTotal: extraOptionsTotal,
       });
     } catch (e) {
-      console.warn("[DEBUG] breakdown calc error:", e);
+
       setBreakdown(null);
     }
   }, [hotel.weekendEnabled, hotel.pricingDetails, nights, extraOptionsTotal]);
@@ -104,17 +97,26 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
   };
 
   const handleBookNowClick = () => {
-    // Store hotel booking data in session storage
-    const bookingData = {
-      productId: hotel.id,
-      productName: hotel.name,
-      productType: "hotel",
+    // Prepare cart item for hotel
+    const cartItem = {
+      id: hotel.id,
+      cartItemId: `hotel-${hotel.id}-${Date.now()}`,
+      name: hotel.name,
+      price: displayedTotal, // Includes selected options
       basePrice: hotel.pricePerNight || hotel.price || 0,
-      totalPrice: displayedTotal, // Includes selected options
-      originalPrice: hotel.originalPrice,
-      discountInfo: hotel.discountInfo,
+      quantity: 1,
+      image: hotel.imageUrl || "https://via.placeholder.com/300x200",
+      description: hotel.description,
+      productType: "hotel",
+      selectedOptions: selectedOptions.map((opt) => ({
+        name: opt.name,
+        label: opt.name,
+        value: opt.name,
+        price: Number(opt.price) || 0,
+      })),
+      // Hotel-specific data
       nights: nights,
-      checkInDate: checkIn || hotel.checkIn, // pass-through if available
+      checkInDate: checkIn || hotel.checkIn,
       checkOutDate: checkOut || hotel.checkOut,
       hotelData: {
         name: hotel.name,
@@ -132,16 +134,22 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
         roomCounts: roomCounts,
         distanceToHaram: hotel.distanceToHaram,
       },
-      selectedOptions: selectedOptions.map((opt) => ({
-        name: opt.name,
-        label: opt.name,
-        price: Number(opt.price) || 0,
-      })),
-      createdAt: new Date().toISOString(),
+      originalPrice: hotel.originalPrice,
+      discountInfo: hotel.discountInfo,
+      // Store original hotel data
+      productData: {
+        id: hotel.id,
+        name: hotel.name,
+        location: hotel.location,
+        imageUrl: hotel.imageUrl,
+      },
     };
 
-    sessionStorage.setItem("checkoutData", JSON.stringify(bookingData));
-    navigate(`/checkout/${hotel.id}`);
+    // Add to cart
+    addToCart(cartItem);
+
+    // Navigate to cart page
+    navigate("/cart");
   };
 
   return (
@@ -273,7 +281,7 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
             <div className="text-2xl font-bold flex items-center gap-2">
               {hotel.originalPrice && hotel.originalPrice > hotel.price && (
                 <span className="text-gray-400 line-through text-lg">
-                  {Math.round(hotel.originalPrice)} ريال
+                  {Math.round(hotel.originalPrice + extraOptionsTotal)} ريال
                 </span>
               )}
               <span className="text-[hsl(173,100%,25%)]">
@@ -294,7 +302,7 @@ const HotelCard = ({ hotel, nights = 1, checkIn, checkOut, roomCounts }) => {
               onClick={handleBookNowClick}
               className="px-3 py-2 mt-4 cursor-pointer bg-[hsl(173,100%,25%)] text-white rounded-lg font-semibold hover:bg-[hsl(173,100%,20%)] transition-colors"
             >
-              احجز الآن
+              اضف الي السلة
             </button>
           </div>
         </div>

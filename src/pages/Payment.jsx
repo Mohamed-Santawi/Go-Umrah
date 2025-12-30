@@ -22,7 +22,7 @@ const Payment = () => {
 
   const handleDirectPaymentSubmit = (e) => {
     e.preventDefault();
-    console.log("Direct Payment Submitted:", cardDetails);
+
     alert("تم استلام طلب الدفع المباشر بنجاح!");
     // In a real application, you'd send this data to your backend for secure processing.
   };

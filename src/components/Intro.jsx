@@ -95,7 +95,6 @@ const Intro = () => {
         setIsAudioPlaying(false);
       }
     } catch (error) {
-      console.error("Audio playback failed:", error);
     }
   };
 

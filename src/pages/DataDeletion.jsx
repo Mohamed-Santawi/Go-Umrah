@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
 
 const DataDeletion = () => {
   const [formData, setFormData] = useState({
@@ -217,7 +216,7 @@ const DataDeletion = () => {
           )}
         </div>
       </div>
-      <Footer />
+      
     </>
   );
 };
@@ -225,3 +224,4 @@ const DataDeletion = () => {
 export default DataDeletion;
 
 //  https://your-domain.com/data-deletion
+

@@ -94,7 +94,6 @@ export const formatPhoneNumber = (phone) => {
 export const migrateUserPhoneNumber = async (currentUser, db) => {
   try {
     if (!currentUser || !currentUser.uid) {
-      console.error("No current user available for migration");
       return false;
     }
 
@@ -107,7 +106,6 @@ export const migrateUserPhoneNumber = async (currentUser, db) => {
       const userData = userDoc.data();
       // If phone number already exists, no migration needed
       if (userData.phoneNumber || userData.phone) {
-        console.log("User already has phone number in profile");
         return true;
       }
     }
@@ -125,13 +123,11 @@ export const migrateUserPhoneNumber = async (currentUser, db) => {
         const parsed = JSON.parse(registrationData);
         phoneNumber = parsed.phoneNumber || parsed.phone;
       } catch (e) {
-        console.error("Error parsing registration data:", e);
       }
     }
 
     // If no phone number found, migration not possible
     if (!phoneNumber) {
-      console.log("No phone number found for migration");
       return false;
     }
 
@@ -148,11 +144,8 @@ export const migrateUserPhoneNumber = async (currentUser, db) => {
       },
       { merge: true }
     );
-
-    console.log("Successfully migrated phone number to Firestore");
     return true;
   } catch (error) {
-    console.error("Error migrating user phone number:", error);
     return false;
   }
 };
@@ -164,7 +157,6 @@ export const migrateUserPhoneNumber = async (currentUser, db) => {
 export const fetchUserProfile = async (userId, db) => {
   try {
     if (!userId || !db) {
-      console.log("No userId or db provided for fetchUserProfile");
       return null;
     }
 
@@ -174,15 +166,37 @@ export const fetchUserProfile = async (userId, db) => {
 
     if (userDoc.exists()) {
       const userData = userDoc.data();
-      console.log("User profile found:", userData);
       return userData;
     } else {
-      console.log("No user profile found for userId:", userId);
       return null;
     }
   } catch (error) {
-    console.error("Error fetching user profile:", error);
     return null;
+  }
+};
+
+/**
+ * Enhanced function to get phone number with fallback to user profile
+ * This function will fetch the current phone number from user profile if available
+ */
+export const getCurrentPhoneNumber = async (order, db) => {
+  try {
+    // First try to get phone from order data
+    const orderPhone = getPhoneNumber(order);
+
+    // If we have a userId, try to fetch current phone from user profile
+    if (order.userId && db) {
+      const userProfile = await fetchUserProfile(order.userId, db);
+      if (userProfile && (userProfile.phoneNumber || userProfile.phone)) {
+        const currentPhone = userProfile.phoneNumber || userProfile.phone;
+        return currentPhone;
+      }
+    }
+
+    // Fallback to order phone
+    return orderPhone;
+  } catch (error) {
+    return getPhoneNumber(order);
   }
 };
 
@@ -202,7 +216,6 @@ export const getPhoneNumberWithProfile = async (order, db) => {
     if (order.userId && db) {
       const userProfile = await fetchUserProfile(order.userId, db);
       if (userProfile && (userProfile.phoneNumber || userProfile.phone)) {
-        console.log("Found phone number in user profile:", userProfile.phoneNumber || userProfile.phone);
         return userProfile.phoneNumber || userProfile.phone;
       }
     }
@@ -210,7 +223,6 @@ export const getPhoneNumberWithProfile = async (order, db) => {
     // Fallback to order data
     return getPhoneNumber(order);
   } catch (error) {
-    console.error("Error in getPhoneNumberWithProfile:", error);
     return getPhoneNumber(order);
   }
 };
@@ -231,7 +243,6 @@ export const getCustomerNameWithProfile = async (order, db) => {
     if (order.userId && db) {
       const userProfile = await fetchUserProfile(order.userId, db);
       if (userProfile && userProfile.displayName) {
-        console.log("Found name in user profile:", userProfile.displayName);
         return userProfile.displayName;
       }
     }
@@ -239,7 +250,6 @@ export const getCustomerNameWithProfile = async (order, db) => {
     // Fallback to order data
     return getCustomerName(order);
   } catch (error) {
-    console.error("Error in getCustomerNameWithProfile:", error);
     return getCustomerName(order);
   }
 };
@@ -252,7 +262,11 @@ export const getCustomerEmailWithProfile = async (order, db) => {
     // First try to get email from order data
     let customerEmail = getCustomerEmail(order);
 
-    if (customerEmail && customerEmail !== "-" && customerEmail !== "غير محدد") {
+    if (
+      customerEmail &&
+      customerEmail !== "-" &&
+      customerEmail !== "غير محدد"
+    ) {
       return customerEmail;
     }
 
@@ -260,7 +274,6 @@ export const getCustomerEmailWithProfile = async (order, db) => {
     if (order.userId && db) {
       const userProfile = await fetchUserProfile(order.userId, db);
       if (userProfile && userProfile.email) {
-        console.log("Found email in user profile:", userProfile.email);
         return userProfile.email;
       }
     }
@@ -268,7 +281,6 @@ export const getCustomerEmailWithProfile = async (order, db) => {
     // Fallback to order data
     return getCustomerEmail(order);
   } catch (error) {
-    console.error("Error in getCustomerEmailWithProfile:", error);
     return getCustomerEmail(order);
   }
 };

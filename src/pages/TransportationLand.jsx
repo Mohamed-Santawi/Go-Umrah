@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import transImage1 from "../assets/transportation/trans1.png";
 import transImage2 from "../assets/transportation/trans2.png";
 import transImage3 from "../assets/transportation/trans3.png";
@@ -237,13 +237,11 @@ const TransportationLand = () => {
         customerPhone: normalizedFullPhone,
       };
 
-      console.log("Submitting transportation booking:", bookingData);
-
       await addDoc(collection(db, "transportationBookings"), bookingData);
       setSuccess("تم إرسال طلبك بنجاح! سنقوم بالتواصل معك قريباً.");
       setForm(initialForm);
     } catch (error) {
-      console.error("Error submitting transportation booking:", error);
+
       setError(
         "حدث خطأ أثناء إرسال الطلب. يرجى المحاولة مرة أخرى أو التواصل معنا."
       );
@@ -677,9 +675,10 @@ const TransportationLand = () => {
           </div>
         </div>
       </main>
-      <Footer />
+      
     </>
   );
 };
 
 export default TransportationLand;
+

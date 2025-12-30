@@ -1,10 +1,25 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, getDocFromServer } from "firebase/firestore";
 import { db } from "../firebase/config";
 
 // Category configurations mapping
 const categoryConfigs = {
   trip: {
     collection: "tripFormFields",
+  },
+  "trip-domestic": {
+    collection: "tripFormFields",
+  },
+  "trip-international": {
+    collection: "tripFormFields",
+  },
+  "trip-flexible": {
+    collection: "tripFormFields",
+  },
+  "hajj-domestic": {
+    collection: "hajjFormFields",
+  },
+  "hajj-international": {
+    collection: "hajjFormFields",
   },
   hotel: {
     collection: "hotelFormFields",
@@ -24,6 +39,9 @@ const categoryConfigs = {
   visa: {
     collection: "visaFormFields",
   },
+  umrahPackage: {
+    collection: "umrahPackageFormFields",
+  },
 };
 
 /**
@@ -33,31 +51,30 @@ const categoryConfigs = {
  */
 export const getFormFields = async (category) => {
   try {
-    console.log(`🔍 formFieldsApi - Loading fields for category: ${category}`);
-
     const config = categoryConfigs[category];
     if (!config) {
-      console.warn(`⚠️ formFieldsApi - No configuration found for category: ${category}`);
       return [];
     }
 
-    console.log(`🔍 formFieldsApi - Using collection: ${config.collection}`);
+    // Use category name as document ID for category-specific fields (like trip-international, trip-domestic)
+    // Otherwise use "config" as document ID for general categories (like trip, hotel, etc.)
+    const docId = category.includes("-") ? category : "config";
 
-    const configDoc = await getDoc(doc(db, config.collection, "config"));
-    console.log(`🔍 formFieldsApi - Config doc exists: ${configDoc.exists()}`);
+    // Try to get from server first (fresh data), fallback to cache if server fails
+    let configDoc;
+    try {
+      configDoc = await getDocFromServer(doc(db, config.collection, docId));
+    } catch (error) {
+      configDoc = await getDoc(doc(db, config.collection, docId));
+    }
 
     if (configDoc.exists()) {
       const data = configDoc.data();
-      console.log(`🔍 formFieldsApi - Config data:`, data);
-      console.log(`🔍 formFieldsApi - Fields from data:`, data.fields);
-      console.log(`🔍 formFieldsApi - Fields length:`, data.fields?.length);
       return data.fields || [];
     }
 
-    console.warn(`⚠️ formFieldsApi - No config document found for ${category}`);
     return [];
   } catch (error) {
-    console.error(`❌ formFieldsApi - Error loading form fields for ${category}:`, error);
     return [];
   }
 };
@@ -70,25 +87,20 @@ export const getFormFields = async (category) => {
  */
 export const setFormFields = async (category, config) => {
   try {
-    console.log(`💾 formFieldsApi - Saving fields for category: ${category}`);
-
     const categoryConfig = categoryConfigs[category];
     if (!categoryConfig) {
-      console.warn(`⚠️ formFieldsApi - No configuration found for category: ${category}`);
       return;
     }
 
-    console.log(`💾 formFieldsApi - Saving to collection: ${categoryConfig.collection}`);
-    console.log(`💾 formFieldsApi - Config to save:`, config);
+    // Use category name as document ID for category-specific fields (like trip-international, trip-domestic)
+    // Otherwise use "config" as document ID for general categories (like trip, hotel, etc.)
+    const docId = category.includes("-") ? category : "config";
 
-    await setDoc(doc(db, categoryConfig.collection, "config"), {
+    await setDoc(doc(db, categoryConfig.collection, docId), {
       ...config,
       updatedAt: new Date().toISOString(),
     });
-
-    console.log(`✅ formFieldsApi - Successfully saved fields for ${category}`);
   } catch (error) {
-    console.error(`❌ formFieldsApi - Error saving form fields for ${category}:`, error);
     throw error;
   }
 };

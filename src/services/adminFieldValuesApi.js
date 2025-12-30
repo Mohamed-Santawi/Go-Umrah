@@ -18,7 +18,6 @@ export const getAdminFieldValues = async (category) => {
     }
     return [];
   } catch (error) {
-    console.error(`Error loading admin field values for ${category}:`, error);
     return [];
   }
 };
@@ -33,7 +32,6 @@ export const saveAdminFieldValues = async (category, values, userEmail) => {
     });
     return true;
   } catch (error) {
-    console.error(`Error saving admin field values for ${category}:`, error);
     return false;
   }
 };
@@ -52,7 +50,6 @@ export const addAdminFieldValue = async (category, valueEntry, userEmail) => {
 
     return true;
   } catch (error) {
-    console.error(`Error adding admin field value for ${category}:`, error);
     return false;
   }
 };
@@ -71,7 +68,6 @@ export const deleteAdminFieldValue = async (category, valueId, userEmail) => {
 
     return true;
   } catch (error) {
-    console.error(`Error deleting admin field value for ${category}:`, error);
     return false;
   }
 };
@@ -96,7 +92,6 @@ export const getAllAdminFieldValues = async () => {
 
     return allValues;
   } catch (error) {
-    console.error("Error loading all admin field values:", error);
     return {};
   }
 };
@@ -107,10 +102,6 @@ export const getActiveAdminFieldValues = async (category) => {
     const allValues = await getAdminFieldValues(category);
     return allValues.filter((value) => value.isActive !== false);
   } catch (error) {
-    console.error(
-      `Error loading active admin field values for ${category}:`,
-      error
-    );
     return [];
   }
 };

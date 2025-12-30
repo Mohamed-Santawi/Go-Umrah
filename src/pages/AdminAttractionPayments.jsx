@@ -19,6 +19,12 @@ import {
   getCustomerEmail,
   formatPhoneNumber,
 } from "../utils/userProfileUtils";
+import { formatGregorianDateTime } from "../utils/dateTimeUtils";
+import { generateOrderId, calculateCreationOrder } from "../utils/orderUtils";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase/config";
+import { useLocation } from "react-router-dom";
 
 const AdminAttractionPayments = () => {
   const [attractionOrders, setAttractionOrders] = useState([]);
@@ -37,7 +43,7 @@ const AdminAttractionPayments = () => {
       (doc) => {
         if (doc.exists() && doc.data().rate) {
           const rate = doc.data().rate;
-          console.log("Exchange rate updated from Firestore:", rate);
+
           setExchangeRate(rate);
         } else {
           // If no settings document exists, create it with default rate
@@ -46,15 +52,15 @@ const AdminAttractionPayments = () => {
             updatedAt: new Date().toISOString(),
           })
             .then(() => {
-              console.log("Created default exchange rate settings");
+
             })
             .catch((err) => {
-              console.error("Error creating default exchange rate:", err);
+
             });
         }
       },
       (error) => {
-        console.error("Error listening to exchange rate changes:", error);
+
       }
     );
 
@@ -76,14 +82,34 @@ const AdminAttractionPayments = () => {
   ];
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!currentUser || currentUser.email !== "taw3iaaa@gmail.com") {
-      navigate("/admin/login");
-      return;
-    }
-    fetchAttractionOrders();
-  }, [currentUser, navigate]);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch data
+      fetchAttractionOrders();
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname]);
 
   const fetchAttractionOrders = async () => {
     try {
@@ -114,13 +140,33 @@ const AdminAttractionPayments = () => {
           return dateB - dateA;
         });
 
-      console.log("Fetched attraction orders:", ordersData);
-      if (ordersData.length === 0) {
-        console.log("No attraction orders found in the bookings collection");
+      // Calculate creation order and generate order IDs
+      const allAttractionOrdersQuery = query(
+        collection(db, "bookings"),
+        where("productType", "==", "attraction")
+      );
+      const allAttractionOrdersSnapshot = await getDocs(allAttractionOrdersQuery);
+      const allAttractionOrders = allAttractionOrdersSnapshot.docs.map((docSnapshot) => ({
+        id: docSnapshot.id,
+        ...docSnapshot.data(),
+      }));
+
+      const ordersWithOrderId = ordersData.map((order) => {
+        const creationOrder = calculateCreationOrder(order.id, allAttractionOrders);
+        const orderId = generateOrderId(order, creationOrder);
+        return {
+          ...order,
+          creationOrder,
+          orderId,
+        };
+      });
+
+      if (ordersWithOrderId.length === 0) {
+
       }
-      setAttractionOrders(ordersData);
+      setAttractionOrders(ordersWithOrderId);
     } catch (err) {
-      console.error("Error fetching attraction orders:", err);
+
       setError("حدث خطأ في تحميل البيانات");
     } finally {
       setLoading(false);
@@ -129,11 +175,6 @@ const AdminAttractionPayments = () => {
 
   const handleStatusChange = async (orderId, newStatus, type) => {
     try {
-      console.log("Updating attraction order status:", {
-        orderId,
-        newStatus,
-        type,
-      });
 
       const orderRef = doc(db, "bookings", orderId);
       const updateField = type === "order" ? "orderStatus" : "paymentStatus";
@@ -141,7 +182,7 @@ const AdminAttractionPayments = () => {
       // Get the current order data
       const order = attractionOrders.find((o) => o.id === orderId);
       if (!order) {
-        console.error("Attraction order not found:", orderId);
+
         return;
       }
 
@@ -157,10 +198,13 @@ const AdminAttractionPayments = () => {
       // If marking as paid, ensure we clear the pending_review status
       if (type === "payment" && newStatus === "paid") {
         updateData.paymentStatus = "paid";
-        updateData.orderStatus = "confirmed";
+        updateData.orderStatus = "completed";
       }
 
-      console.log("Updating attraction order with data:", updateData);
+      // If order status is being changed to "completed", ensure it's properly set
+      if (type === "order" && newStatus === "completed") {
+        updateData.orderStatus = "completed";
+      }
 
       // Update Firestore
       await updateDoc(orderRef, updateData);
@@ -176,10 +220,6 @@ const AdminAttractionPayments = () => {
                   undefined,
               }
             : o
-        );
-        console.log(
-          "Updated attraction order state:",
-          updatedOrders.find((o) => o.id === orderId)
         );
         return updatedOrders;
       });
@@ -199,7 +239,7 @@ const AdminAttractionPayments = () => {
       // Refresh the data
       await fetchAttractionOrders();
     } catch (err) {
-      console.error("Error updating attraction order status:", err);
+
       setError("حدث خطأ في تحديث الحالة");
     }
   };
@@ -215,7 +255,7 @@ const AdminAttractionPayments = () => {
           prevOrders.filter((order) => order.id !== orderId)
         );
       } catch (err) {
-        console.error("Error deleting attraction order:", err);
+
         setError("حدث خطأ في حذف الطلب");
       }
     }
@@ -289,10 +329,12 @@ const AdminAttractionPayments = () => {
             <table className="min-w-full">
               <thead>
                 <tr className="bg-gray-50 text-gray-600 text-sm">
+                  <th className="py-3 px-4 text-right">رقم الطلب</th>
                   <th className="py-3 px-4 text-right">اسم العميل</th>
                   <th className="py-3 px-4 text-right">رقم الهاتف</th>
                   <th className="py-3 px-4 text-right">تفاصيل الجولة</th>
                   <th className="py-3 px-4 text-right">موعد الجولة</th>
+                  <th className="py-3 px-4 text-right">التاريخ</th>
                   <th className="py-3 px-4 text-right">السعر</th>
                   <th className="py-3 px-4 text-right">صورة الإيصال</th>
                   <th className="py-3 px-4 text-right">حالة الطلب</th>
@@ -303,6 +345,11 @@ const AdminAttractionPayments = () => {
               <tbody className="divide-y divide-gray-100">
                 {attractionOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
+                    <td className="py-3 px-4 text-sm">
+                      <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">
+                        {order.orderId || "غير محدد"}
+                      </span>
+                    </td>
                     <td className="py-3 px-4 relative group text-sm">
                       <div className="flex items-center">
                         <span>{getCustomerName(order)}</span>
@@ -399,6 +446,23 @@ const AdminAttractionPayments = () => {
                         })
                       )}
                     </td>
+                    <td className="py-3 px-4 text-sm">
+                      {(() => {
+                        const { date, time } = formatGregorianDateTime(
+                          order.createdAt || order.updatedAt
+                        );
+                        return (
+                          <div className="flex flex-col leading-tight">
+                            <span className="font-medium text-gray-800">
+                              {date}
+                            </span>
+                            <span className="text-xs text-gray-500" dir="ltr">
+                              {time}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="py-3 px-4 font-bold text-sm text-[hsl(173,100%,25%)]">
                       <div className="space-y-1">
                         <div>
@@ -474,10 +538,7 @@ const AdminAttractionPayments = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new attraction order status:",
-                              newStatus
-                            );
+
                             setAttractionOrders((prevOrders) =>
                               prevOrders.map((o) =>
                                 o.id === order.id
@@ -531,10 +592,7 @@ const AdminAttractionPayments = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new attraction payment status:",
-                              newStatus
-                            );
+
                             setAttractionOrders((prevOrders) =>
                               prevOrders.map((o) =>
                                 o.id === order.id

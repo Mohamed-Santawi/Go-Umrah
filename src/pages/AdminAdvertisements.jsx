@@ -61,7 +61,7 @@ const AdminAdvertisements = () => {
       }));
       setAdvertisements(ads);
     } catch (error) {
-      console.error("Error loading advertisements:", error);
+
       // If there's an error, set empty array and show message
       setAdvertisements([]);
     } finally {
@@ -82,7 +82,7 @@ const AdminAdvertisements = () => {
       });
       setCustomFields(fields);
     } catch (error) {
-      console.error("Error loading custom fields:", error);
+
     }
   };
 
@@ -99,7 +99,7 @@ const AdminAdvertisements = () => {
       setAdvertisements((prev) =>
         prev.map((ad) =>
           ad.id === adId
-            ? { ...ad, status: newStatus, updatedAt: new Date() }
+            ? { ...ad, status: newStatus, updatedAt: new Date().toISOString() }
             : ad
         )
       );
@@ -107,7 +107,7 @@ const AdminAdvertisements = () => {
       const statusText = newStatus === "approved" ? "موافقة" : "رفض";
       alert(`تم ${statusText} الإعلان بنجاح`);
     } catch (error) {
-      console.error("Error updating advertisement status:", error);
+
       alert("حدث خطأ أثناء تحديث حالة الإعلان");
     }
   };
@@ -119,7 +119,7 @@ const AdminAdvertisements = () => {
         setAdvertisements((prev) => prev.filter((ad) => ad.id !== adId));
         alert("تم حذف الإعلان بنجاح");
       } catch (error) {
-        console.error("Error deleting advertisement:", error);
+
         alert("حدث خطأ أثناء حذف الإعلان");
       }
     }

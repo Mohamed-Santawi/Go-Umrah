@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import Hero from "../components/Hero";
 import { Link } from "react-router-dom";
 import visa1 from "../assets/visas/visa1.jpg";
@@ -59,7 +59,7 @@ const VisaApply = () => {
         setFormFields(fields.sort((a, b) => a.order - b.order));
       }
     } catch (error) {
-      console.error("Error fetching form fields:", error);
+
       setFormFields([]);
     }
   };
@@ -101,12 +101,12 @@ const VisaApply = () => {
       for (const field of defaultFields) {
         await addDoc(collection(db, "visaFormFields"), {
           ...field,
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
         });
       }
     } catch (err) {
-      console.error("Error initializing default fields:", err);
+
       throw err;
     }
   };
@@ -133,7 +133,7 @@ const VisaApply = () => {
       handleInputChange(fieldId, url);
     } catch (error) {
       setError("فشل في رفع الصورة. حاول مرة أخرى.");
-      console.error("Image upload error:", error);
+
     }
     setUploading(false);
   };
@@ -156,7 +156,7 @@ const VisaApply = () => {
     try {
       await addDoc(collection(db, "visaApplications"), {
         ...formData,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         status: "pending",
         // Add user profile data for admin access
         userId: currentUser?.uid || null,
@@ -177,7 +177,7 @@ const VisaApply = () => {
       }, 3000);
     } catch (error) {
       setError("فشل في إرسال الطلب. حاول مرة أخرى.");
-      console.error("Submit error:", error);
+
     }
 
     setSubmitting(false);
@@ -617,8 +617,6 @@ const VisaApply = () => {
           </div>
         </div>
       )}
-
-      <Footer />
     </div>
   );
 };

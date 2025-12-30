@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect, useMemo } from "react";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import ProductCard from "../components/ProductCard";
+import StoreProductModal from "../components/StoreProductModal";
 import Hero from "../components/Hero";
 import storeHero from "../assets/islamic/store_hero.jpg";
 import { collection, getDoc, doc } from "firebase/firestore";
@@ -29,11 +30,62 @@ const Store = () => {
   const [categories, setCategories] = useState([]);
   const [searchResults, setSearchResults] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [showProductModal, setShowProductModal] = useState(false);
 
   // Discount code states
   const [discountCode, setDiscountCode] = useState("");
   const [discountInfo, setDiscountInfo] = useState(null);
   const [discountError, setDiscountError] = useState("");
+
+  // Helper function to calculate discounted price
+  const calculateDiscountedPrice = (originalPrice) => {
+    if (!discountInfo || !originalPrice) return originalPrice;
+
+    const price = Number(originalPrice);
+    if (isNaN(price)) return originalPrice;
+
+    if (discountInfo.type === "percent") {
+      const discountValue = Number(discountInfo.value);
+      return Math.round((price * (100 - discountValue)) / 100);
+    } else if (discountInfo.type === "fixed") {
+      const discountValue = Number(discountInfo.value);
+      return Math.max(0, price - discountValue);
+    }
+    return originalPrice;
+  };
+
+  // Get discount props for ProductCard - always return a new object to ensure React detects changes
+  const getDiscountProps = useMemo(() => {
+    console.log("getDiscountProps called with discountInfo:", discountInfo);
+
+    if (!discountInfo || discountInfo.value === undefined || discountInfo.value === null) {
+      console.log("getDiscountProps: Returning empty object - no discountInfo or value");
+      // Return a new object each time to ensure React detects the change
+      return { hasDiscount: false };
+    }
+
+    // Ensure discountValue is a valid number
+    const discountValue = Number(discountInfo.value);
+    console.log("getDiscountProps: discountValue parsed:", discountValue, "isNaN:", isNaN(discountValue));
+
+    if (isNaN(discountValue) || discountValue <= 0) {
+      console.log("getDiscountProps: Returning empty object - invalid discountValue");
+      return { hasDiscount: false };
+    }
+
+    const props = {
+      hasDiscount: true,
+      discountType: discountInfo.type === "percent" ? "percentage" : "amount",
+      discountValue: discountValue, // Pass as number
+    };
+
+    console.log("getDiscountProps: Returning props:", props);
+    // Always return a new object to ensure React detects the change
+    return { ...props };
+  }, [discountInfo]);
+
   // Check discount code logic
   const checkDiscountCode = async () => {
     setDiscountError("");
@@ -50,11 +102,26 @@ const Store = () => {
         return;
       }
       const data = docSnap.data();
-      if (data.category !== "المتجر") {
-        setDiscountError("هذا الكود لا يعمل إلا في صفحة المتجر.");
+      // Handle both old format (single category string) and new format (array)
+      const codeCategories = data.categories && Array.isArray(data.categories)
+        ? data.categories
+        : data.category
+        ? [data.category]
+        : [];
+
+      if (!codeCategories.includes("المتجر")) {
+        const categoryList = codeCategories.length > 0
+          ? codeCategories.join(" و ")
+          : "";
+        setDiscountError(
+          categoryList
+            ? `هذا الكود مخصص لـ ${categoryList} فقط ولا يعمل في صفحة المتجر.`
+            : "هذا الكود لا يعمل في صفحة المتجر."
+        );
         return;
       }
       setDiscountInfo(data);
+      console.log("Discount code validated, discountInfo set:", data);
     } catch {
       setDiscountError("حدث خطأ أثناء التحقق من الكود.");
     }
@@ -307,7 +374,6 @@ const Store = () => {
         <div className="text-center py-20 text-gray-500 text-xl">
           جاري التحميل...
         </div>
-        <Footer />
       </main>
     );
   }
@@ -579,6 +645,8 @@ const Store = () => {
                     .map((product) => (
                       <div key={product.id} className="col-md-4 mb-4">
                         <ProductCard
+                          key={`${product.id}-${discountInfo?.value || 'no-discount'}`}
+                          id={product.id}
                           image={product.image}
                           title={product.title}
                           description={product.description}
@@ -587,6 +655,15 @@ const Store = () => {
                           rating={product.rating}
                           badge={product.badge}
                           badgeType={product.badgeType}
+                          isStoreProduct={true}
+                          hasDiscount={getDiscountProps.hasDiscount}
+                          discountType={getDiscountProps.discountType}
+                          discountValue={getDiscountProps.discountValue}
+                          onClick={() => {
+                            setSelectedProduct(product);
+                            setSelectedCategory(category);
+                            setShowProductModal(true);
+                          }}
                         />
                       </div>
                     ))
@@ -609,8 +686,21 @@ const Store = () => {
             </div>
           </motion.section>
         ))}
+
+        {/* Product Modal */}
+        {showProductModal && selectedProduct && (
+          <StoreProductModal
+            product={selectedProduct}
+            category={selectedCategory}
+            discountInfo={discountInfo}
+            onClose={() => {
+              setShowProductModal(false);
+              setSelectedProduct(null);
+              setSelectedCategory(null);
+            }}
+          />
+        )}
       </main>
-      <Footer />
     </>
   );
 };

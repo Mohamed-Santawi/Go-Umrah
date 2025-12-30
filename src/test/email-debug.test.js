@@ -22,7 +22,6 @@ describe("Email Validation Debug", () => {
 
     invalidEmails.forEach((email, index) => {
       const result = validateEmail(email);
-      console.log(`Email ${index + 1}: "${email}" -> ${result}`);
       expect(result).toBe(false);
     });
   });

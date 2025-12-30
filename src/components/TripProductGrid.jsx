@@ -77,45 +77,40 @@ const TripProductGrid = ({ title, description, heroImage, tripType }) => {
   };
 
   const handleBook = (product) => {
-    console.log("[DEBUG] handleBook called for product:", product);
+
     if (!currentUser) {
-      console.error("[DEBUG] User not logged in. Cannot open booking form.");
+
       alert("يجب تسجيل الدخول أولاً قبل الحجز.");
       return;
     }
     setSelectedProduct(product);
     setBookingOpen(true);
-    console.log("[DEBUG] Booking modal should now open.");
+
   };
 
   const handleBookingSubmit = async (formData) => {
-    console.log("=== TRIP BOOKING DEBUG START ===");
-    console.log("Form data received:", formData);
-    console.log("Product:", selectedProduct);
 
     try {
       // Upload images to Firebase Storage
       const storage = getStorage();
-      console.log("Storage initialized");
 
       const uploadImage = async (file, path) => {
-        console.log("Uploading image:", file.name, "to path:", path);
+
         const storageRef = ref(storage, path);
         await uploadBytes(storageRef, file);
         const url = await getDownloadURL(storageRef);
-        console.log("Image uploaded successfully:", url);
+
         return url;
       };
 
       // Upload passport image
-      console.log("Processing passport images:", formData.images);
+
       const passportField = formData.fields?.find((f) =>
         f.label.includes("جواز السفر")
       );
       const passportImages = passportField
         ? formData.images[passportField.label]
         : [];
-      console.log("Passport images found:", passportImages);
 
       const passportFile = passportImages?.[0]?.file;
       const personalField = formData.fields?.find((f) =>
@@ -124,7 +119,6 @@ const TripProductGrid = ({ title, description, heroImage, tripType }) => {
       const personalImages = personalField
         ? formData.images[personalField.label]
         : [];
-      console.log("Personal images found:", personalImages);
 
       const personalFile = personalImages?.[0]?.file;
 
@@ -132,31 +126,24 @@ const TripProductGrid = ({ title, description, heroImage, tripType }) => {
       let personalUrl = "";
 
       if (passportFile) {
-        console.log("Uploading passport file:", passportFile.name);
+
         passportUrl = await uploadImage(
           passportFile,
           `tripOrders/passports/${Date.now()}_${passportFile.name}`
         );
       } else {
-        console.log("No passport file found");
+
       }
 
       if (personalFile) {
-        console.log("Uploading personal file:", personalFile.name);
+
         personalUrl = await uploadImage(
           personalFile,
           `tripOrders/personal/${Date.now()}_${personalFile.name}`
         );
       } else {
-        console.log("No personal file found");
-      }
 
-      console.log(
-        "Image URLs - Passport:",
-        passportUrl,
-        "Personal:",
-        personalUrl
-      );
+      }
 
       // Remove File objects from images before saving
       const cleanedImages = {};
@@ -189,31 +176,20 @@ const TripProductGrid = ({ title, description, heroImage, tripType }) => {
       // Remove any undefined fields
       delete order.passportImages;
       delete order.personalImages;
-      console.log(
-        "[DEBUG] currentUser.uid:",
-        currentUser ? currentUser.uid : null
-      );
-      console.log("[DEBUG] order.userId:", order.userId);
-      console.log("Order object prepared (to Firestore):", order);
-      console.log("Adding order to Firestore...");
+
       const orderId = await addTripOrder(order);
-      console.log("Order added successfully with ID:", orderId);
 
       // Save to localStorage for /buy/:productId page (or use context)
       const orderForLocalStorage = { ...order, id: orderId };
-      console.log("Saving to localStorage:", orderForLocalStorage);
+
       localStorage.setItem(
         `tripOrder_${formData.productId}`,
         JSON.stringify(orderForLocalStorage)
       );
 
-      console.log("Redirecting to:", `/buy/${formData.productId}`);
       window.location.href = `/buy/${formData.productId}`;
     } catch (error) {
-      console.error("=== TRIP BOOKING ERROR ===");
-      console.error("Error details:", error);
-      console.error("Error message:", error.message);
-      console.error("Error stack:", error.stack);
+
       alert("حدث خطأ أثناء حفظ الطلب. راجع الكونسول للمزيد من التفاصيل.");
       throw error;
     }

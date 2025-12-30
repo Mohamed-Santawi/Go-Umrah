@@ -57,7 +57,6 @@ const AdminAdvertisementFormFields = () => {
       }));
       setFields(fieldsData);
     } catch (error) {
-      console.error("Error loading fields:", error);
     } finally {
       setLoading(false);
     }
@@ -94,7 +93,6 @@ const AdminAdvertisementFormFields = () => {
       setShowForm(false);
       await loadFields();
     } catch (error) {
-      console.error("Error saving field:", error);
       alert("حدث خطأ أثناء حفظ الحقل");
     }
   };
@@ -117,7 +115,6 @@ const AdminAdvertisementFormFields = () => {
         await deleteDoc(doc(db, "advertisementFormFields", fieldId));
         await loadFields();
       } catch (error) {
-        console.error("Error deleting field:", error);
         alert("حدث خطأ أثناء حذف الحقل");
       }
     }

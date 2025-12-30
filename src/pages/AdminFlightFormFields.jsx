@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import AdminLayout from "../components/AdminLayout";
-import { doc, getDoc, setDoc, collection, getDocs } from "firebase/firestore";
+import ImageUploader from "../components/ImageUploader";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../firebase/config";
 import {
   FaPlus,
@@ -10,7 +11,110 @@ import {
   FaTimes,
   FaEye,
   FaEyeSlash,
+  FaCheck,
 } from "react-icons/fa";
+
+// Default static fields that should always exist
+const DEFAULT_STATIC_FIELDS = [
+  {
+    id: "static_from",
+    label: "من",
+    type: "text",
+    required: true,
+    placeholder: "أدخل مطار المغادرة",
+    options: [],
+    isStatic: true,
+    order: 1,
+  },
+  {
+    id: "static_to",
+    label: "إلى",
+    type: "text",
+    required: true,
+    placeholder: "أدخل مطار الوصول",
+    options: [],
+    isStatic: true,
+    order: 2,
+  },
+  {
+    id: "static_tripType",
+    label: "نوع الرحلة",
+    type: "select",
+    required: false,
+    placeholder: "",
+    options: [
+      { value: "oneWay", label: "ذهاب فقط" },
+      { value: "roundTrip", label: "ذهاب وعودة" },
+    ],
+    isStatic: true,
+    order: 3,
+  },
+  {
+    id: "static_departureDate",
+    label: "تاريخ المغادرة",
+    type: "date",
+    required: true,
+    placeholder: "",
+    options: [],
+    isStatic: true,
+    order: 4,
+  },
+  {
+    id: "static_returnDate",
+    label: "تاريخ العودة",
+    type: "date",
+    required: false,
+    placeholder: "",
+    options: [],
+    isStatic: true,
+    order: 5,
+  },
+  {
+    id: "static_adults",
+    label: "عدد البالغين",
+    type: "number",
+    required: true,
+    placeholder: "",
+    options: [],
+    isStatic: true,
+    order: 6,
+  },
+  {
+    id: "static_children",
+    label: "عدد الأطفال",
+    type: "number",
+    required: false,
+    placeholder: "",
+    options: [],
+    isStatic: true,
+    order: 7,
+  },
+  {
+    id: "static_infants",
+    label: "عدد الرضع",
+    type: "number",
+    required: false,
+    placeholder: "",
+    options: [],
+    isStatic: true,
+    order: 8,
+  },
+  {
+    id: "static_cabinClass",
+    label: "فئة المقعد",
+    type: "select",
+    required: false,
+    placeholder: "",
+    options: [
+      { value: "economy", label: "الاقتصادية" },
+      { value: "premiumEconomy", label: "الاقتصادية المميزة" },
+      { value: "business", label: "رجال الأعمال" },
+      { value: "first", label: "الدرجة الأولى" },
+    ],
+    isStatic: true,
+    order: 9,
+  },
+];
 
 const AdminFlightFormFields = () => {
   const [fields, setFields] = useState([]);
@@ -18,6 +122,9 @@ const AdminFlightFormFields = () => {
   const [error, setError] = useState("");
   const [editingField, setEditingField] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
   const fieldTypes = [
     { value: "text", label: "نص" },
@@ -41,11 +148,54 @@ const AdminFlightFormFields = () => {
     try {
       setLoading(true);
       const configDoc = await getDoc(doc(db, "flightFormFields", "config"));
+
+      let allFields = [];
+
       if (configDoc.exists()) {
-        setFields(configDoc.data().fields || []);
+        const savedFields = configDoc.data().fields || [];
+
+        // Separate static and dynamic fields
+        const savedStaticFields = savedFields.filter((f) => f.isStatic);
+        const savedDynamicFields = savedFields.filter((f) => !f.isStatic);
+
+        // Merge default static fields with saved static fields (preserve saved order/edits)
+        const staticFieldsMap = new Map();
+        DEFAULT_STATIC_FIELDS.forEach((field) => {
+          staticFieldsMap.set(field.id, field);
+        });
+
+        // Update static fields with saved values if they exist
+        savedStaticFields.forEach((savedField) => {
+          if (staticFieldsMap.has(savedField.id)) {
+            staticFieldsMap.set(savedField.id, {
+              ...staticFieldsMap.get(savedField.id),
+              ...savedField, // Preserve saved order and any edits
+            });
+          }
+        });
+
+        // Combine static and dynamic fields
+        allFields = [
+          ...Array.from(staticFieldsMap.values()),
+          ...savedDynamicFields,
+        ];
+      } else {
+        // If no config exists, use default static fields only
+        allFields = [...DEFAULT_STATIC_FIELDS];
       }
+
+      // Ensure all fields have an order property
+      allFields = allFields.map((field, index) => ({
+        ...field,
+        order: field.order !== undefined ? field.order : index + 1,
+      }));
+
+      // Sort by order
+      allFields.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+      setFields(allFields);
     } catch (error) {
-      console.error("Error loading fields:", error);
+
       setError("حدث خطأ أثناء تحميل الحقول");
     } finally {
       setLoading(false);
@@ -61,7 +211,7 @@ const AdminFlightFormFields = () => {
       setFields(updatedFields);
       return true;
     } catch (error) {
-      console.error("Error saving fields:", error);
+
       setError("حدث خطأ أثناء حفظ الحقول");
       return false;
     }
@@ -75,6 +225,8 @@ const AdminFlightFormFields = () => {
       required: false,
       placeholder: "",
       options: [],
+      order: fields.length + 1, // Set order to be last
+      isStatic: false, // New fields are not static
     };
     setEditingField(newField);
     setShowAddForm(true);
@@ -85,14 +237,38 @@ const AdminFlightFormFields = () => {
     setShowAddForm(true);
   };
 
-  const handleDeleteField = async (fieldId) => {
+  const handleDeleteField = (fieldId) => {
     if (window.confirm("هل أنت متأكد من حذف هذا الحقل؟")) {
-      const updatedFields = fields.filter((field) => field.id !== fieldId);
-      const success = await saveFields(updatedFields);
-      if (success) {
-        alert("تم حذف الحقل بنجاح");
-      }
+      let updatedFields = fields.filter((field) => field.id !== fieldId);
+      // Reorder remaining fields
+      updatedFields = updatedFields.map((field, index) => ({
+        ...field,
+        order: index + 1,
+      }));
+      setFields(updatedFields);
+      setHasUnsavedChanges(true);
     }
+  };
+
+  const moveField = (fieldId, direction) => {
+    const currentIndex = fields.findIndex((f) => f.id === fieldId);
+    if (currentIndex === -1) return;
+
+    const newIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+    if (newIndex < 0 || newIndex >= fields.length) return;
+
+    const newFields = [...fields];
+    const [movedField] = newFields.splice(currentIndex, 1);
+    newFields.splice(newIndex, 0, movedField);
+
+    // Update orders
+    const updatedFields = newFields.map((field, index) => ({
+      ...field,
+      order: index + 1,
+    }));
+
+    setFields(updatedFields);
+    setHasUnsavedChanges(true);
   };
 
   const handleSaveField = async () => {
@@ -103,24 +279,56 @@ const AdminFlightFormFields = () => {
 
     let updatedFields;
     if (editingField.id && fields.find((f) => f.id === editingField.id)) {
-      // Update existing field
+      // Update existing field - preserve isStatic flag
+      const existingField = fields.find((f) => f.id === editingField.id);
       updatedFields = fields.map((field) =>
-        field.id === editingField.id ? editingField : field
+        field.id === editingField.id
+          ? { ...editingField, isStatic: existingField.isStatic || false }
+          : field
       );
     } else {
       // Add new field
       const newField = {
         ...editingField,
         id: Date.now().toString(),
+        order: editingField.order || fields.length + 1,
+        isStatic: false, // New fields are never static
       };
       updatedFields = [...fields, newField];
     }
 
-    const success = await saveFields(updatedFields);
+    // Ensure all fields have order and sort
+    updatedFields = updatedFields.map((field, index) => ({
+      ...field,
+      order: field.order !== undefined ? field.order : index + 1,
+    }));
+    updatedFields.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    setFields(updatedFields);
+    setShowAddForm(false);
+    setEditingField(null);
+    setHasUnsavedChanges(true);
+  };
+
+  const handleSaveAllChanges = async () => {
+    // Ensure all fields have order and sort
+    const sortedFields = [...fields].map((field, index) => ({
+      ...field,
+      order: field.order !== undefined ? field.order : index + 1,
+    }));
+    sortedFields.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    const success = await saveFields(sortedFields);
     if (success) {
-      setShowAddForm(false);
-      setEditingField(null);
-      alert("تم حفظ الحقل بنجاح");
+      setHasUnsavedChanges(false);
+      setSuccessMessage("تم حفظ جميع التغييرات بنجاح");
+      setShowSuccessMessage(true);
+
+      // Hide success message after 3 seconds
+      setTimeout(() => {
+        setShowSuccessMessage(false);
+        setSuccessMessage("");
+      }, 3000);
     }
   };
 
@@ -183,7 +391,7 @@ const AdminFlightFormFields = () => {
           </div>
           <button
             onClick={handleAddField}
-            className="bg-[hsl(173,100%,25%)] text-white px-4 py-2 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors flex items-center space-x-2 rtl:space-x-reverse"
+            className="bg-[hsl(173,100%,25%)] cursor-pointer text-white px-4 py-2 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors flex items-center space-x-2 rtl:space-x-reverse"
           >
             <FaPlus />
             <span>إضافة حقل جديد</span>
@@ -204,6 +412,9 @@ const AdminFlightFormFields = () => {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    الترتيب
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     اسم الحقل
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -221,12 +432,42 @@ const AdminFlightFormFields = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {fields.map((field) => (
+                {fields.map((field, index) => (
                   <tr key={field.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
+                      <div className="flex flex-col items-center gap-1">
+                        <button
+                          onClick={() => moveField(field.id, "up")}
+                          disabled={index === 0}
+                          className="bg-gray-200 cursor-pointer text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          title="نقل لأعلى"
+                        >
+                          ↑
+                        </button>
+                        <span className="text-center font-semibold text-sm">
+                          {field.order || index + 1}
+                        </span>
+                        <button
+                          onClick={() => moveField(field.id, "down")}
+                          disabled={index === fields.length - 1}
+                          className="bg-gray-200 cursor-pointer text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          title="نقل لأسفل"
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
                       <div>
-                        <div className="text-sm font-medium text-gray-900">
-                          {field.label}
+                        <div className="flex items-center gap-2">
+                          <div className="text-sm font-medium text-gray-900">
+                            {field.label}
+                          </div>
+                          {field.isStatic && (
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                              أساسي
+                            </span>
+                          )}
                         </div>
                         {field.placeholder && (
                           <div className="text-sm text-gray-500">
@@ -267,13 +508,15 @@ const AdminFlightFormFields = () => {
                       <div className="flex items-center space-x-2 rtl:space-x-reverse">
                         <button
                           onClick={() => handleEditField(field)}
-                          className="text-blue-600 hover:text-blue-900"
+                          className="text-blue-600 cursor-pointer hover:text-blue-900 p-2 rounded hover:bg-blue-50 transition-colors"
+                          title="تعديل"
                         >
                           <FaEdit />
                         </button>
                         <button
                           onClick={() => handleDeleteField(field.id)}
-                          className="text-red-600 hover:text-red-900"
+                          className="text-red-600 cursor-pointer hover:text-red-900 p-2 rounded hover:bg-red-50 transition-colors"
+                          title="حذف"
                         >
                           <FaTrash />
                         </button>
@@ -298,6 +541,38 @@ const AdminFlightFormFields = () => {
           </div>
         </div>
 
+        {/* Save Changes Button */}
+        <div className="flex justify-end items-center gap-4">
+          {hasUnsavedChanges && (
+            <span className="text-sm text-orange-600">
+              لديك تغييرات غير محفوظة
+            </span>
+          )}
+          <button
+            onClick={handleSaveAllChanges}
+            disabled={!hasUnsavedChanges}
+            className="bg-[hsl(173,100%,25%)] cursor-pointer text-white px-6 py-3 rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 rtl:space-x-reverse"
+          >
+            <FaSave />
+            <span>حفظ التغييرات</span>
+          </button>
+        </div>
+
+        {/* Success Message Toast */}
+        {showSuccessMessage && successMessage && (
+          <div
+            className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50"
+            style={{
+              animation: "slideDown 0.3s ease-out",
+            }}
+          >
+            <div className="bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center space-x-3 rtl:space-x-reverse min-w-[300px]">
+              <FaCheck className="text-xl" />
+              <span className="font-medium">{successMessage}</span>
+            </div>
+          </div>
+        )}
+
         {/* Add/Edit Field Modal */}
         {showAddForm && editingField && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -311,7 +586,7 @@ const AdminFlightFormFields = () => {
                 </h3>
                 <button
                   onClick={handleCancelEdit}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 cursor-pointer hover:text-gray-600"
                 >
                   <FaTimes />
                 </button>
@@ -341,6 +616,11 @@ const AdminFlightFormFields = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     نوع الحقل
+                    {editingField.isStatic && (
+                      <span className="text-xs text-gray-500 mr-2">
+                        (حقل أساسي)
+                      </span>
+                    )}
                   </label>
                   <select
                     value={editingField.type}
@@ -410,7 +690,7 @@ const AdminFlightFormFields = () => {
                       <button
                         type="button"
                         onClick={handleAddOption}
-                        className="text-sm text-blue-600 hover:text-blue-800"
+                        className="text-sm text-blue-600 cursor-pointer hover:text-blue-800"
                       >
                         <FaPlus className="inline mr-1" />
                         إضافة خيار
@@ -443,7 +723,7 @@ const AdminFlightFormFields = () => {
                           <button
                             type="button"
                             onClick={() => handleRemoveOption(index)}
-                            className="text-red-600 hover:text-red-800"
+                            className="text-red-600 cursor-pointer hover:text-red-800"
                           >
                             <FaTrash />
                           </button>
@@ -458,13 +738,13 @@ const AdminFlightFormFields = () => {
               <div className="flex justify-end space-x-3 rtl:space-x-reverse mt-6">
                 <button
                   onClick={handleCancelEdit}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                  className="px-4 py-2 cursor-pointer border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
                 >
                   إلغاء
                 </button>
                 <button
                   onClick={handleSaveField}
-                  className="px-4 py-2 bg-[hsl(173,100%,25%)] text-white rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors flex items-center space-x-2 rtl:space-x-reverse"
+                  className="px-4 py-2 cursor-pointer bg-[hsl(173,100%,25%)] text-white rounded-lg hover:bg-[hsl(173,100%,20%)] transition-colors flex items-center space-x-2 rtl:space-x-reverse"
                 >
                   <FaSave />
                   <span>حفظ</span>

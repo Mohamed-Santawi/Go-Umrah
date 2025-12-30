@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
-import { useInView } from 'framer-motion';
+import { useEffect, useState, useRef } from "react";
+import { useInView } from "framer-motion";
 
 /**
  * Custom hook for scroll-triggered animations
@@ -10,7 +10,7 @@ import { useInView } from 'framer-motion';
  * @returns {Object} - Animation properties and ref
  */
 export const useScrollAnimation = (options = {}) => {
-  const { threshold = 0.2, once = true, delay = 0 } = options;
+  const { threshold = 0.1, once = true, delay = 0 } = options; // Reduced default threshold from 0.2 to 0.1
   const ref = useRef(null);
   const isInView = useInView(ref, { once, amount: threshold });
   const [hasAnimated, setHasAnimated] = useState(false);
@@ -29,7 +29,7 @@ export const useScrollAnimation = (options = {}) => {
     ref,
     style: {
       opacity: isInView || hasAnimated ? 1 : 0,
-      transform: isInView || hasAnimated ? 'translateY(0)' : 'translateY(40px)',
+      transform: isInView || hasAnimated ? "translateY(0)" : "translateY(40px)",
       transition: `opacity 0.7s ease, transform 0.7s ease ${delay}s`,
     },
     isInView: isInView || hasAnimated,
@@ -76,7 +76,7 @@ export const fadeInVariants = {
     y: 0,
     transition: {
       duration: 0.5,
-      ease: 'easeOut',
+      ease: "easeOut",
     },
   },
 };
@@ -89,7 +89,7 @@ export const scaleVariants = {
     scale: 1.05,
     transition: {
       duration: 0.3,
-      ease: 'easeOut',
+      ease: "easeOut",
     },
   },
   tap: {

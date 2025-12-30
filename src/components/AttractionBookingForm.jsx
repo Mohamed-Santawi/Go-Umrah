@@ -27,7 +27,6 @@ const AttractionBookingForm = ({
 
       await onBookingSubmit(bookingData);
     } catch (error) {
-      console.error("Error submitting attraction booking:", error);
     } finally {
       setLoading(false);
     }

@@ -7,12 +7,12 @@ import {
   FaPassport,
   FaShuttleVan,
   FaStore,
+  FaMapMarkerAlt,
 } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import React from "react";
 import { motion } from "framer-motion";
 import ScrollFadeSection, { ScrollFadeItem } from "./ScrollFadeSection";
-import { scrollAnimationVariants } from "../utils/useScrollAnimation";
 
 const services = [
   {
@@ -48,14 +48,6 @@ const services = [
     iconBg: "from-orange-500 to-orange-600",
   },
   {
-    title: "قطار الحرمين",
-    description:
-      "تنقلوا بسرعة وراحة فائقة بين مكة المكرمة والمدينة المنورة عبر قطار الحرمين الشريفين. احجزوا تذاكركم بسهولة واستمتعوا برحلة عصرية وآمنة.",
-    link: "/transportation/haramain-train",
-    icon: <FaTrain className="h-8 w-8 text-white" />,
-    iconBg: "from-green-500 to-green-600",
-  },
-  {
     title: "التأشيرات",
     description:
       "نبسط لكم إجراءات الحصول على تأشيرتكم السعودية. نوفر خدمة كاملة وسريعة لإصدار كافة أنواع التأشيرات لتبدأ رحلتكم بلا أي عناء.",
@@ -63,6 +55,7 @@ const services = [
     icon: <FaPassport className="h-8 w-8 text-white" />,
     iconBg: "from-red-500 to-red-600",
   },
+
   {
     title: "النقل",
     description:
@@ -70,6 +63,14 @@ const services = [
     link: "/transportation",
     icon: <FaShuttleVan className="h-8 w-8 text-white" />,
     iconBg: "from-indigo-500 to-indigo-600",
+  },
+  {
+    title: "السياحة",
+    description:
+      "اكتشف أهم المزارات الإسلامية والتاريخية في مكة المكرمة والمدينة المنورة مع جولات سياحية مميزة وبرامج متكاملة لزيارة الأماكن المقدسة.",
+    link: "/attractions",
+    icon: <FaMapMarkerAlt className="h-8 w-8 text-white" />,
+    iconBg: "from-green-500 to-green-600",
   },
   {
     title: "المتجر",
@@ -82,79 +83,63 @@ const services = [
 ];
 
 const Services = () => {
-  const sectionRef = React.useRef(null);
-  const [isVisible, setIsVisible] = React.useState(false);
-
-  React.useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const observer = new window.IntersectionObserver(
-      ([entry]) => {
-        setIsVisible(entry.isIntersecting);
-      },
-      { threshold: 0.15 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    <section
-      id="services"
-      ref={sectionRef}
-      className={`py-20 bg-gray-50 transition-all duration-700${
-        isVisible ? " animate-fade-in-up" : ""
-      }`}
-    >
+    <section id="services" className="py-12 sm:py-16 lg:py-20 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <ScrollFadeSection className="text-center mb-16">
+        <ScrollFadeSection className="text-center mb-12 sm:mb-16">
           <motion.h2
-            className="text-4xl md:text-5xl font-bold text-[hsl(173,100%,25%)] mb-4"
-            variants={scrollAnimationVariants}
+            className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[hsl(173,100%,25%)] mb-4"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 1 }}
           >
             خدماتنا المميزة
           </motion.h2>
           <motion.p
-            className="text-xl text-[hsl(45_85%_60%)] max-w-3xl mx-auto font-bold"
-            variants={scrollAnimationVariants}
-            custom={0.2}
+            className="text-lg sm:text-xl text-[hsl(45_85%_60%)] max-w-3xl mx-auto font-bold px-4"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
           >
             نوفر لكم مجموعة شاملة من الخدمات لجعل رحلتكم المقدسة مريحة ومباركة
           </motion.p>
         </ScrollFadeSection>
-        <ScrollFadeSection
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8"
-          staggerChildren={true}
-        >
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
           {services.map((service, idx) => (
-            <ScrollFadeItem
+            <motion.div
               key={service.title}
-              className="bg-white rounded-xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 card-hover group flex flex-col"
-              custom={idx * 0.12}
+              className="bg-white rounded-xl p-4 sm:p-6 shadow-lg hover:shadow-2xl transition-all duration-300 card-hover group flex flex-col"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.6, delay: idx * 0.1 }}
             >
               <div
-                className={`service-icon bg-gradient-to-br ${service.iconBg} group-hover:scale-110 transition-transform duration-300 flex items-center justify-center w-14 h-14 rounded-full mx-auto mb-4`}
+                className={`service-icon bg-gradient-to-br ${service.iconBg} group-hover:scale-110 transition-transform duration-300 flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full mx-auto mb-4`}
               >
                 {service.icon}
               </div>
-              <h3 className="text-xl font-bold text-[hsl(173,100%,25%)] mb-3 text-center">
+              <h3 className="text-lg sm:text-xl font-bold text-[hsl(173,100%,25%)] mb-3 text-center">
                 {service.title}
               </h3>
-              <p className="text-gray-600 text-center mb-4 leading-relaxed flex-grow">
+              <p className="text-gray-600 text-center mb-4 leading-relaxed flex-grow text-sm sm:text-base">
                 {service.description}
               </p>
               <div className="w-full mt-auto flex justify-center">
                 <Link
                   to={service.link}
-                  className={`relative inline-block px-5 py-2 font-semibold text-[hsl(173,100%,25%)] bg-white border-2 border-[hsl(173,100%,25%)] rounded-full transition-all duration-300 hover:bg-[hsl(173,100%,25%)] hover:text-white group focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)] font-arabic`}
+                  className={`relative inline-block px-4 sm:px-5 py-2 font-semibold text-[hsl(173,100%,25%)] bg-white border-2 border-[hsl(173,100%,25%)] rounded-full transition-all duration-300 hover:bg-[hsl(173,100%,25%)] hover:text-white group focus:outline-none focus:ring-2 focus:ring-[hsl(173,100%,25%)] font-arabic text-sm sm:text-base`}
                 >
                   <span className="relative z-10">عرض التفاصيل</span>
                   <span className="absolute left-1/2 bottom-0 w-0 h-[3px] bg-[hsl(173,100%,25%)] group-hover:w-4/5 transition-all duration-300 -translate-x-1/2"></span>
                 </Link>
               </div>
-            </ScrollFadeItem>
+            </motion.div>
           ))}
-        </ScrollFadeSection>
+        </div>
       </div>
     </section>
   );

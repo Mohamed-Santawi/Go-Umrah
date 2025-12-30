@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../firebase/config";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import {
   FaMapMarkerAlt,
   FaClock,
@@ -31,7 +31,6 @@ const AllAttractions = () => {
       }));
       setAttractions(attractionsData);
     } catch (error) {
-      console.error("Error fetching attractions:", error);
     } finally {
       setLoading(false);
     }
@@ -203,9 +202,10 @@ const AllAttractions = () => {
           </>
         )}
       </div>
-      <Footer />
+      
     </>
   );
 };
 
 export default AllAttractions;
+

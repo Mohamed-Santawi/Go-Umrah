@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import AdminLayout from "../components/AdminLayout";
+import ImageUploader from "../components/ImageUploader";
 import { getFormFields, setFormFields } from "../services/formFieldsApi";
 
 const FIELD_TYPES = [
@@ -23,40 +24,121 @@ const defaultField = {
   hasOtherOption: false, // for checkbox fields
 };
 
-const REQUIRED_FIELDS = [
-  { label: "اسم المعتمر", type: "text", required: true, options: [] },
-  {
-    label: "صورة واضحة من جواز السفر",
-    type: "image",
-    required: true,
-    options: [],
-  },
-  { label: "صورة شخصية واضحة", type: "image", required: true, options: [] },
-  {
-    label: "نوع الحجز",
-    type: "radio",
-    required: true,
-    options: [
-      { label: "غرفة رباعية", extra: 0 },
-      { label: "غرفة ثلاثية", extra: 175 },
-      { label: "غرفة ثنائية", extra: 450 },
-      { label: "غرفة فردية", extra: 1350 },
-    ],
-  },
-  {
-    label: "هل يرافقك أطفال في الرحلة ؟",
-    type: "radio",
-    required: true,
-    options: [
-      { label: "لا يرافقني طفل", extra: 0 },
-      { label: "نعم معي رضيع أقل من سنتين", extra: 750 },
-      {
-        label: "نعم معي طفل أكبر من سنتين لا يحتاج سرير أو مقعد باص",
-        extra: 1250,
-      },
-    ],
-  },
-];
+const REQUIRED_FIELDS = {
+  international: [
+    { label: "عنوان البرنامج", type: "text", required: false, options: [] },
+    { label: "تاريخ السفر", type: "date", required: true, options: [] },
+    { label: "مدة البرنامج", type: "number", required: true, options: [] },
+    {
+      label: "وجهة السفر",
+      type: "select",
+      required: true,
+      options: [
+        { label: "الرياض", extra: 0 },
+        { label: "جدة", extra: 0 },
+        { label: "الدمام", extra: 0 },
+        { label: "الخبر", extra: 0 },
+        { label: "أخرى", extra: 0 },
+      ],
+      hasOtherOption: true,
+    },
+    { label: "الفترة الملكية", type: "number", required: false, options: [] },
+    {
+      label: "متعلقة لبرنامج",
+      type: "select",
+      required: true,
+      options: [
+        { label: "برنامج كامل", extra: 0 },
+        { label: "برنامج جزئي", extra: 0 },
+        { label: "برنامج مرن", extra: 0 },
+      ],
+    },
+    { label: "الفترة المدنية", type: "number", required: true, options: [] },
+    { label: "الغرفة الرباعية", type: "number", required: false, options: [] },
+    { label: "فندق مكة المكرمة", type: "text", required: false, options: [] },
+    { label: "الغرفة الثلاثية", type: "number", required: false, options: [] },
+    {
+      label: "فندق المدينة المنورة",
+      type: "text",
+      required: false,
+      options: [],
+    },
+    { label: "الغرفة الثنائية", type: "number", required: false, options: [] },
+    { label: "الغرفة الفردية", type: "number", required: false, options: [] },
+    {
+      label: "تكلفة الطفل (2-12 سنة)",
+      type: "number",
+      required: false,
+      options: [],
+    },
+    {
+      label: "تكلفة الرضيع (الكل شي)",
+      type: "number",
+      required: false,
+      options: [],
+    },
+  ],
+  domestic: [
+    { label: "اسم المعتمر", type: "text", required: true, options: [] },
+    {
+      label: "صورة واضحة من جواز السفر",
+      type: "image",
+      required: true,
+      options: [],
+    },
+    { label: "صورة شخصية واضحة", type: "image", required: true, options: [] },
+    {
+      label: "نوع الحجز",
+      type: "radio",
+      required: true,
+      options: [
+        { label: "غرفة رباعية", extra: 0 },
+        { label: "غرفة ثلاثية", extra: 175 },
+        { label: "غرفة ثنائية", extra: 450 },
+        { label: "غرفة فردية", extra: 1350 },
+      ],
+    },
+    {
+      label: "هل يرافقك أطفال في الرحلة ؟",
+      type: "radio",
+      required: true,
+      options: [
+        { label: "لا يرافقني طفل", extra: 0 },
+        { label: "نعم معي رضيع أقل من سنتين", extra: 750 },
+        {
+          label: "نعم معي طفل أكبر من سنتين لا يحتاج سرير أو مقعد باص",
+          extra: 1250,
+        },
+      ],
+    },
+  ],
+  flexible: [
+    { label: "اسم المعتمر", type: "text", required: true, options: [] },
+    {
+      label: "رقم الجوال",
+      type: "tel",
+      required: true,
+      options: [],
+    },
+    {
+      label: "صورة من جواز السفر",
+      type: "image",
+      required: false,
+      options: [],
+    },
+    {
+      label: "نوع الغرفة",
+      type: "select",
+      required: false,
+      options: [
+        { label: "غرفة رباعية", extra: 0 },
+        { label: "غرفة ثلاثية", extra: 0 },
+        { label: "غرفة ثنائية", extra: 0 },
+        { label: "غرفة فردية", extra: 0 },
+      ],
+    },
+  ],
+};
 
 const AdminTripBookingFormFields = () => {
   const [fields, setFields] = useState([]);
@@ -64,23 +146,46 @@ const AdminTripBookingFormFields = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("international"); // "international", "domestic", or "flexible"
 
   useEffect(() => {
-    getFormFields("trip").then(async (fields) => {
-      console.log("🔍 AdminTripBookingFormFields - Loaded fields:", fields);
+    loadFieldsForCategory(selectedCategory);
+  }, [selectedCategory]);
+
+  // Auto-hide success message after 10 seconds
+  useEffect(() => {
+    if (success) {
+      const timer = setTimeout(() => {
+        setSuccess("");
+      }, 3000); // 3 seconds
+
+      return () => clearTimeout(timer);
+    }
+  }, [success]);
+
+  const loadFieldsForCategory = async (category) => {
+    setLoading(true);
+    try {
+      const formKey = `trip-${category}`;
+      const fields = await getFormFields(formKey);
+
       let fieldsArray = fields || [];
 
       if (fieldsArray.length === 0) {
-        console.log("📝 No fields found, initializing with required fields");
-        // Only add required fields if no fields exist at all
-        fieldsArray = [...REQUIRED_FIELDS];
-        await setFormFields("trip", { fields: fieldsArray });
+
+        // Initialize with required fields for each category independently
+        fieldsArray = [...(REQUIRED_FIELDS[category] || [])];
+        await setFormFields(formKey, { fields: fieldsArray });
       }
 
       setFields(fieldsArray);
+    } catch (error) {
+
+      setError("حدث خطأ في تحميل الحقول");
+    } finally {
       setLoading(false);
-    });
-  }, []);
+    }
+  };
 
   const handleFieldChange = (idx, key, value) => {
     setFields((prev) => {
@@ -194,11 +299,15 @@ const AdminTripBookingFormFields = () => {
         );
       case "image":
         return (
-          <input
-            type="file"
-            className="border p-2 rounded w-full"
+          <ImageUploader
+            images={[]}
+            onUpload={() => {}}
+            onRemove={() => {}}
+            onReorder={() => {}}
+            uploading={false}
+            multiple={false}
+            label="اضغط لرفع صورة"
             accept="image/*"
-            disabled
           />
         );
       case "radio":
@@ -275,7 +384,8 @@ const AdminTripBookingFormFields = () => {
     setError("");
     setSuccess("");
     try {
-      await setFormFields("trip", { fields });
+      const formKey = `trip-${selectedCategory}`;
+      await setFormFields(formKey, { fields });
       setSuccess("تم الحفظ بنجاح");
     } catch {
       setError("حدث خطأ في الحفظ");
@@ -286,9 +396,35 @@ const AdminTripBookingFormFields = () => {
 
   return (
     <AdminLayout>
-      <h1 className="text-3xl font-bold mb-8 text-[hsl(173,100%,25%)]">
-        إدارة حقول نموذج حجز الباقة
-      </h1>
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold text-[hsl(173,100%,25%)]">
+          إدارة حقول نموذج حجز الباقة
+        </h1>
+        <div className="flex items-center gap-4">
+          <label className="text-lg font-semibold text-gray-700">
+            اختر الفئة:
+          </label>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="border border-gray-300 rounded-lg px-4 py-2 text-lg font-medium focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+          >
+            <option value="international">عمرة الخارج</option>
+            <option value="domestic">عمرة الداخل</option>
+            <option value="flexible">عمرة مرنة</option>
+          </select>
+        </div>
+      </div>
+      <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+        <p className="text-blue-800 font-medium">
+          <strong>الفئة المحددة:</strong>{" "}
+          {selectedCategory === "international" ? "عمرة الخارج" : "عمرة الداخل"}
+        </p>
+        <p className="text-blue-600 text-sm mt-1">
+          يمكنك إدارة حقول مختلفة لكل فئة من فئات العمرة
+        </p>
+      </div>
+
       {loading ? (
         <div className="text-center py-20">جاري التحميل...</div>
       ) : (
@@ -447,12 +583,32 @@ const AdminTripBookingFormFields = () => {
               )}
             </div>
           ))}
-          <button
-            className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded mb-6 cursor-pointer"
-            onClick={addField}
-          >
-            + إضافة حقل جديد
-          </button>
+          <div className="flex gap-4 items-center mb-4">
+            <button
+              className="bg-[hsl(173,100%,25%)] text-white px-6 py-2 rounded cursor-pointer"
+              onClick={addField}
+            >
+              + إضافة حقل جديد
+            </button>
+            {fields.length === 0 && (
+              <button
+                className="bg-green-600 text-white px-6 py-2 rounded cursor-pointer hover:bg-green-700"
+                onClick={async () => {
+                  try {
+                    const defaultFields = [
+                      ...(REQUIRED_FIELDS[selectedCategory] || []),
+                    ];
+                    setFields(defaultFields);
+                    await handleSave();
+                  } catch (err) {
+
+                  }
+                }}
+              >
+                🚀 تحميل الحقول الافتراضية
+              </button>
+            )}
+          </div>
           <div className="flex gap-4 items-center">
             <button
               className="bg-blue-600 text-white px-8 py-3 rounded text-lg font-bold cursor-pointer"

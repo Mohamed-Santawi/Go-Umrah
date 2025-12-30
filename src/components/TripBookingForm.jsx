@@ -13,21 +13,11 @@ const TripBookingForm = ({ open, onClose, product, onSubmit }) => {
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    console.log("🔍 TripBookingForm - Starting to load fields...");
 
     getFormFields("trip")
       .then((fields) => {
-        console.log("📊 TripBookingForm - Raw fields data:", fields);
-        console.log(
-          "📊 TripBookingForm - Fields array length:",
-          fields?.length
-        );
-        console.log("📊 TripBookingForm - Fields array:", fields);
 
         if (!fields || fields.length === 0) {
-          console.warn(
-            "⚠️ TripBookingForm - No fields loaded from getFormFields('trip')"
-          );
           // Show message to user that form is not configured
           alert("النموذج غير مُعد بعد. الرجاء التواصل مع الإدارة.");
           setLoading(false);
@@ -39,10 +29,6 @@ const TripBookingForm = ({ open, onClose, product, onSubmit }) => {
         // Set default values
         const initial = {};
         (fields || []).forEach((f, index) => {
-          console.log(`🔧 TripBookingForm - Processing field ${index}:`, f);
-          console.log(
-            `🔧 TripBookingForm - Field type: ${f.type}, Label: ${f.label}`
-          );
 
           if (f.type === "radio" || f.type === "select") {
             initial[f.label] = "";
@@ -56,13 +42,13 @@ const TripBookingForm = ({ open, onClose, product, onSubmit }) => {
             initial[f.label] = "";
           }
         });
-        console.log("📊 TripBookingForm - Initial values object:", initial);
+
         setValues(initial);
         setImages({});
         setLoading(false);
       })
       .catch((error) => {
-        console.error("❌ TripBookingForm - Error loading fields:", error);
+
         alert("حدث خطأ في تحميل النموذج. الرجاء المحاولة مرة أخرى.");
         setLoading(false);
       });
@@ -178,19 +164,12 @@ const TripBookingForm = ({ open, onClose, product, onSubmit }) => {
             onSubmit={handleSubmit}
             className="space-y-5 overflow-y-auto flex-1 pr-2"
           >
-            {console.log(
-              "🎨 TripBookingForm - About to render fields:",
-              fields
-            )}
-            {console.log("🎨 TripBookingForm - Fields count:", fields?.length)}
-            {console.log("🎨 TripBookingForm - Values state:", values)}
+            {}
+            {}
+            {}
 
             {/* Original form fields */}
             {fields.map((f, idx) => {
-              console.log(`🎨 TripBookingForm - Rendering field ${idx}:`, f);
-              console.log(
-                `🎨 TripBookingForm - Field type: ${f.type}, Label: ${f.label}`
-              );
 
               return (
                 <div key={idx}>

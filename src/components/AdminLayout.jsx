@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase/config";
@@ -25,6 +25,9 @@ import {
   FaPlane,
   FaDatabase,
   FaKey,
+  FaBullhorn,
+  FaTrain,
+  FaFilter,
 } from "react-icons/fa";
 
 const AdminLayout = ({ children }) => {
@@ -50,53 +53,117 @@ const AdminLayout = ({ children }) => {
           text: "قيم حقول المدير",
           icon: <FaEdit />,
         },
+      ],
+    },
+    {
+      name: "السلات المتروكة",
+      links: [
         {
-          to: "/admin/firebase-test",
-          text: "اختبار Firebase",
-          icon: <FaDatabase />,
+          to: "/admin/abandoned-carts",
+          text: "السلات المتروكة",
+          icon: <FaShoppingCart />,
         },
       ],
     },
     {
-      name: "الرحلات",
+      name: "التسويق",
       links: [
-        { to: "/admin/categories", text: "فئات الرحلات", icon: <FaList /> },
-        { to: "/admin/products", text: "منتجات الرحلات", icon: <FaBoxOpen /> },
+        {
+          to: "/admin/affiliate-marketing",
+          text: "التسويق بالعمولة",
+          icon: <FaBullhorn />,
+        },
+        {
+          to: "/admin/loyalty-program",
+          text: "برنامج الولاء",
+          icon: <FaTags />,
+        },
+      ],
+    },
+    {
+      name: "العمرة",
+      links: [
+        // { to: "/admin/categories", text: "فئات الرحلات", icon: <FaList /> },
+        // { to: "/admin/products", text: "المنتجات", icon: <FaBoxOpen /> },
+        {
+          to: "/admin/umrah-package-manager",
+          text: "اضافة برنامج عمرة",
+          icon: <FaBoxOpen />,
+        },
+        {
+          to: "/admin/umrah-package-form-fields",
+          text: "تخصيص حقول باقات العمرة",
+          icon: <FaEdit />,
+        },
         {
           to: "/admin/trip-booking-form-fields",
-          text: "حقول نموذج حجز الباقة",
+          text: "تخصيص الحقول",
           icon: <FaClipboardList />,
         },
         {
           to: "/admin/umrah-form-submissions",
-          text: "تقديمات نموذج العمرة",
+          text: "طلبات العمرة",
           icon: <FaClipboardList />,
         },
+      ],
+    },
+    {
+      name: "الحج",
+      links: [
+        { to: "/admin/alhaj", text: "المنتجات", icon: <FaCalendarCheck /> },
+
         {
-          to: "/admin/bookings-transfers",
-          text: "الحجوزات والتحويلات",
-          icon: <FaCalendarCheck />,
-        },
-        {
-          to: "/admin/trip-form-fields",
-          text: "تخصيص حقول النماذج",
+          to: "/admin/hajj-form-fields",
+          text: "حقول النموذج",
           icon: <FaEdit />,
         },
-        // {
-        //   to: "/admin/trip-payments",
-        //   text: "مدفوعات الرحلات",
-        //   icon: <FaCreditCard />,
-        // },
+        {
+          to: "/admin/alhaj-form-submissions",
+          text: "الطلبات",
+          icon: <FaCreditCard />,
+        },
+      ],
+    },
+    {
+      name: "الطيران",
+      links: [
+
+        {
+          to: "/admin/flight-form-fields-config",
+          text: "تخصيص حقول نموذج الطيران",
+          icon: <FaEdit />,
+        },
+        {
+          to: "/admin/flight-reservations",
+          text: "الطلبات",
+          icon: <FaPlane />,
+        },
       ],
     },
     {
       name: "الفنادق",
       links: [
-        { to: "/admin/hotels", text: "إدارة الفنادق", icon: <FaHotel /> },
+        { to: "/admin/hotels", text: "اضافة منتج", icon: <FaHotel /> },
         {
           to: "/admin/hotel-payments",
-          text: "مدفوعات الفنادق",
+          text: "الطلبات",
           icon: <FaCreditCard />,
+        },
+      ],
+    },
+    {
+      name: "التأشيرات",
+      links: [
+        { to: "/admin/visas", text: "اضافة منتج", icon: <FaPassport /> },
+        {
+          to: "/admin/visa-form-fields",
+          text: "حقول نموذج التأشيرة",
+          icon: <FaEdit />,
+        },
+        {
+          to: "/admin/visa-applications",
+          text: "الطلبات",
+          icon: <FaClipboardList />,
         },
       ],
     },
@@ -105,48 +172,38 @@ const AdminLayout = ({ children }) => {
       links: [
         {
           to: "/admin/transportation-options",
-          text: "خيارات النقل",
+          text: "المنتجات",
           icon: <FaBus />,
         },
         {
-          to: "/admin/transportation-bookings",
-          text: "حجوزات النقل",
-          icon: <FaCalendarCheck />,
+          to: "/admin/transportation-haramain-train",
+          text: "قطار الحرمين",
+          icon: <FaTrain />,
         },
+        // {
+        //   to: "/admin/transportation-bookings",
+        //   text: "الطلبات",
+        //   icon: <FaCalendarCheck />,
+        // },
         {
           to: "/admin/transportation-payments",
-          text: "مدفوعات النقل",
+          text: "الطلبات",
           icon: <FaCreditCard />,
         },
       ],
     },
+
     {
-      name: "التأشيرات",
-      links: [
-        { to: "/admin/visas", text: "إدارة التأشيرات", icon: <FaPassport /> },
-        {
-          to: "/admin/visa-form-fields",
-          text: "حقول نموذج التأشيرة",
-          icon: <FaEdit />,
-        },
-        {
-          to: "/admin/visa-applications",
-          text: "طلبات التأشيرات",
-          icon: <FaClipboardList />,
-        },
-      ],
-    },
-    {
-      name: "المزارات",
+      name: "السياحة",
       links: [
         {
           to: "/admin/attractions",
-          text: "إدارة المزارات",
+          text: "اضافة منتج",
           icon: <FaLandmark />,
         },
         {
           to: "/admin/attraction-payments",
-          text: "مدفوعات المزارات",
+          text: "الطلبات",
           icon: <FaCreditCard />,
         },
       ],
@@ -156,51 +213,58 @@ const AdminLayout = ({ children }) => {
       links: [
         {
           to: "/admin/store-dashboard",
-          text: "لوحة متجر المنتجات",
+          text: "اضافة منتج",
           icon: <FaShoppingCart />,
         },
         {
           to: "/admin/store-orders",
-          text: "طلبات المتجر",
+          text: "الطلبات",
           icon: <FaClipboardList />,
         },
-        {
-          to: "/admin/store-payments",
-          text: "مدفوعات المتجر",
-          icon: <FaCreditCard />,
-        },
+        // {
+        //   to: "/admin/store-payments",
+        //   text: "مدفوعات المتجر",
+        //   icon: <FaCreditCard />,
+        // },
       ],
     },
-    {
-      name: "الطيران",
-      links: [
-        {
-          to: "/admin/flight-reservations",
-          text: "حجوزات الطيران",
-          icon: <FaPlane />,
-        },
-        {
-          to: "/admin/flight-form-fields-config",
-          text: "تخصيص حقول نموذج الطيران",
-          icon: <FaEdit />,
-        },
-      ],
-    },
+
     {
       name: "إدارة النظام",
       links: [
+        // {
+        //   to: "/admin/reservations",
+        //   text: "إدارة الحجوزات",
+        //   icon: <FaCalendarCheck />,
+        // },
+        // {
+        //   to: "/admin/orders",
+        //   text: "إدارة الطلبات",
+        //   icon: <FaClipboardList />,
+        // },
+        { to: "/admin/discount-codes", text: "أكواد الخصم", icon: <FaTags /> },
+        { to: "/admin/product-filters", text: "فلاتر المنتجات", icon: <FaFilter /> },
+        { to: "/admin/today-offer", text: "عرض اليوم", icon: <FaTags /> },
         {
-          to: "/admin/reservations",
-          text: "إدارة الحجوزات",
-          icon: <FaCalendarCheck />,
-        },
-        {
-          to: "/admin/orders",
-          text: "إدارة الطلبات",
+          to: "/admin/complaints",
+          text: "إدارة الشكاوى والاقتراحات",
           icon: <FaClipboardList />,
         },
-        { to: "/admin/discount-codes", text: "أكواد الخصم", icon: <FaTags /> },
-        { to: "/admin/users", text: "إدارة المستخدمين", icon: <FaUsers /> },
+        {
+          to: "/admin/advertising-requests",
+          text: "طلبات الإعلان",
+          icon: <FaBullhorn />,
+        },
+        {
+          to: "/admin/users",
+          text: "الأعضاء",
+          icon: <FaUsers />,
+        },
+        {
+          to: "/admin/work-team",
+          text: "فريق العمل",
+          icon: <FaUsers />,
+        },
       ],
     },
   ];

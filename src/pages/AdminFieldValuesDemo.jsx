@@ -27,7 +27,6 @@ const AdminFieldValuesDemo = () => {
   }
 
   const handleFormSubmit = (values) => {
-    console.log("Form submitted with values:", values);
     alert("تم إرسال النموذج بنجاح! هذه مجرد معاينة - النموذج الحقيقي سيعمل في الصفحة الفعلية.");
   };
 
@@ -41,9 +40,6 @@ const AdminFieldValuesDemo = () => {
           <div className="flex items-center gap-4 mb-4">
             <button
               onClick={() => {
-                console.log(
-                  "Button clicked - navigating to /admin/field-values"
-                );
                 alert("Button clicked! Navigating...");
                 window.location.href = "/admin/field-values";
               }}
@@ -53,7 +49,6 @@ const AdminFieldValuesDemo = () => {
             </button>
             <button
               onClick={() => {
-                console.log("Alternative button clicked");
                 window.location.href = "/admin/field-values";
               }}
               className="flex items-center gap-2 bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors cursor-pointer"

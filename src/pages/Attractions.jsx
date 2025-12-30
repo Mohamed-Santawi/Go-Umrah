@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../firebase/config";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "../components/Header";
 import Hero from "../components/Hero";
-import Footer from "../components/Footer";
+import { useCart } from "../context/CartContext";
+
 import { motion } from "framer-motion";
 import attractionHero from "../assets/islamic/attractions_hero.jpg";
 import {
@@ -21,6 +22,7 @@ const Attractions = () => {
   const [tours, setTours] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const { addToCart } = useCart();
 
   useEffect(() => {
     fetchAttractions();
@@ -36,7 +38,7 @@ const Attractions = () => {
       }));
       setAttractions(attractionsData);
     } catch (error) {
-      console.error("Error fetching attractions:", error);
+
     } finally {
       setLoading(false);
     }
@@ -51,31 +53,45 @@ const Attractions = () => {
       }));
       setTours(toursData);
     } catch (error) {
-      console.error("Error fetching tours:", error);
+
     }
   };
 
   const handleTourBooking = (tour) => {
-    // Store tour data in session storage
-    const checkoutData = {
-      productId: tour.id,
-      productName: tour.title,
-      productType: "attraction",
-      totalPrice: tour.price,
+    // Prepare cart item for attraction/tour
+    const cartItem = {
+      id: tour.id,
+      cartItemId: `attraction-${tour.id}-${Date.now()}`,
+      name: tour.title,
+      price: tour.price,
       basePrice: tour.price,
+      quantity: 1,
+      image: tour.imageUrl || "https://via.placeholder.com/300x200",
       description: tour.description,
-      imageUrl: tour.imageUrl,
+      productType: "attraction",
       duration: tour.duration,
       features: tour.features || [],
       selectedOptions: [],
       tripDate: tour.tripDate || "",
       tripTime: tour.tripTime || "",
+      // Store original tour data for checkout
+      tourData: {
+        id: tour.id,
+        title: tour.title,
+        description: tour.description,
+        imageUrl: tour.imageUrl,
+        duration: tour.duration,
+        features: tour.features || [],
+        tripDate: tour.tripDate || "",
+        tripTime: tour.tripTime || "",
+      },
     };
 
-    sessionStorage.setItem("checkoutData", JSON.stringify(checkoutData));
+    // Add to cart
+    addToCart(cartItem);
 
-    // Navigate to checkout page
-    navigate(`/checkout/${tour.id}`);
+    // Navigate to cart page
+    navigate("/cart");
   };
 
   return (
@@ -295,7 +311,7 @@ const Attractions = () => {
                       onClick={() => handleTourBooking(tour)}
                       className="w-full cursor-pointer bg-[hsl(173,100%,25%)] text-white px-4 py-3 rounded-md hover:bg-[hsl(173,100%,35%)] transition-colors duration-300 font-semibold"
                     >
-                      حجز الجولة
+                      اضف الي السلة
                     </button>
                   </div>
                 </motion.div>
@@ -304,9 +320,10 @@ const Attractions = () => {
           </div>
         )}
       </motion.div>
-      <Footer />
+
     </>
   );
 };
 
 export default Attractions;
+

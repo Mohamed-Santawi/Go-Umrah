@@ -27,6 +27,7 @@ const defaultProduct = {
   images: [],
   options: [],
   tripType: "",
+  category: "international", // domestic or international
   // New fields for flexible product cards
   badge: "", // e.g., "الأكثر طلباً", "عرض خاص", etc.
   features: [], // Array of feature strings
@@ -192,11 +193,14 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
         // Initialize values array based on option type
         if (value === "list" || value === "radio") {
           newOptions[idx].values = [""]; // Start with one empty value for user to fill
+          newOptions[idx].prices = [""]; // Start with one empty price for user to fill
         } else if (value === "image") {
           newOptions[idx].values = []; // Empty for image upload
+          newOptions[idx].prices = []; // Empty for image upload
         } else {
           // For text, number, date, time, file - no predefined values needed
           newOptions[idx].values = [];
+          newOptions[idx].prices = [];
         }
       }
       return { ...prev, options: newOptions };
@@ -211,11 +215,26 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
       return { ...prev, options: newOptions };
     });
   };
+
+  const updateOptionPrice = (idx, vIdx, price) => {
+    setProduct((prev) => {
+      const newOptions = [...prev.options];
+      const newPrices = [...(newOptions[idx].prices || [])];
+      newPrices[vIdx] = price;
+      newOptions[idx] = { ...newOptions[idx], prices: newPrices };
+      return { ...prev, options: newOptions };
+    });
+  };
   const addOptionValue = (idx) => {
     setProduct((prev) => {
       const newOptions = [...prev.options];
       const newValues = [...newOptions[idx].values, ""];
-      newOptions[idx] = { ...newOptions[idx], values: newValues };
+      const newPrices = [...(newOptions[idx].prices || []), ""];
+      newOptions[idx] = {
+        ...newOptions[idx],
+        values: newValues,
+        prices: newPrices,
+      };
       return { ...prev, options: newOptions };
     });
   };
@@ -229,6 +248,9 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
     setProduct((prev) => {
       const options = [...prev.options];
       options[idx].values.splice(vIdx, 1);
+      if (options[idx].prices) {
+        options[idx].prices.splice(vIdx, 1);
+      }
       return { ...prev, options };
     });
   };
@@ -289,7 +311,6 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
   // Clean product before save
   const cleanProduct = (prod) => {
     const cleaned = { ...prod };
-    console.log("cleanProduct - original options:", cleaned.options);
 
     // Remove empty optional fields
     if (!cleaned.sku) delete cleaned.sku;
@@ -301,11 +322,8 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
     // Simply keep all options that have a label - don't be too aggressive with filtering
     if (Array.isArray(cleaned.options)) {
       cleaned.options = cleaned.options.filter((opt) => {
-        console.log("Checking option:", opt);
-
         // Only remove if completely empty or no label
         if (!opt || !opt.label || opt.label.trim() === "") {
-          console.log("Removing option - no label");
           return false;
         }
 
@@ -320,25 +338,14 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
             (v) => v && typeof v === "string" && v.trim() !== ""
           );
           if (validValues.length === 0) {
-            console.log("Removing list/radio option - no valid values");
             return false;
           }
           opt.values = validValues;
         }
 
-        console.log(
-          "Keeping option:",
-          opt.label,
-          "with type:",
-          opt.type,
-          "values:",
-          opt.values
-        );
         return true;
       });
     }
-
-    console.log("cleanProduct - final options:", cleaned.options);
 
     // Remove empty images
     if (Array.isArray(cleaned.images)) {
@@ -360,9 +367,7 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
     setSaving(true);
     setError("");
     try {
-      console.log("Original product before cleaning:", product);
       const cleaned = cleanProduct(product);
-      console.log("Cleaned product before save:", cleaned);
 
       if (productToEdit && productToEdit.id) {
         // Update existing document
@@ -371,8 +376,11 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
         setToast("تم تحديث المنتج بنجاح!");
       } else {
         // Create new document
-        const finalProduct = { ...cleaned, createdAt: new Date() };
-        console.log("Final product to save:", finalProduct);
+        const finalProduct = {
+          ...cleaned,
+          createdAt: new Date().toISOString(),
+        };
+
         await addDoc(collection(db, "products"), finalProduct);
         setToast("تم إضافة المنتج بنجاح!");
       }
@@ -387,7 +395,7 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
       }, 1500); // Wait 1.5 seconds to show the success toast
     } catch (e) {
       setError("فشل حفظ المنتج. يرجى المحاولة مرة أخرى.");
-      console.error("Firestore save error:", e);
+
     }
     setSaving(false);
   };
@@ -447,17 +455,20 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
                 required
               />
             </div>
-            <div>{/* Removed tripType select as requested */}</div>
             <div>
-              <label className="block mb-1 font-medium">الوسوم</label>
-              <input
-                name="tags"
-                value={product.tags}
+              <label className="block mb-1 font-medium">فئة المنتج *</label>
+              <select
+                name="category"
+                value={product.category}
                 onChange={handleChange}
                 className="w-full p-2 border rounded"
-                placeholder="مثال: سريع، فاخر..."
-              />
+                required
+              >
+                <option value="international">عمرة الخارج</option>
+                <option value="domestic">عمرة الداخل</option>
+              </select>
             </div>
+
             <div></div>
             {/* Images */}
             <div>
@@ -774,7 +785,10 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {opt.values.map((v, vIdx) => (
-                          <div key={vIdx} className="flex items-center gap-1">
+                          <div
+                            key={vIdx}
+                            className="flex items-center gap-1 border rounded p-2 bg-white"
+                          >
                             <input
                               type="text"
                               value={v}
@@ -784,6 +798,16 @@ const AdminProductStepperForm = ({ _onClose, onSave, productToEdit }) => {
                               className="p-2 border rounded"
                               placeholder="قيمة"
                             />
+                            <input
+                              type="number"
+                              value={opt.prices?.[vIdx] || ""}
+                              onChange={(e) =>
+                                updateOptionPrice(idx, vIdx, e.target.value)
+                              }
+                              className="p-2 border rounded w-20"
+                              placeholder="سعر"
+                            />
+                            <span className="text-sm text-gray-500">ريال</span>
                             <button
                               type="button"
                               className="text-red-500 cursor-pointer"

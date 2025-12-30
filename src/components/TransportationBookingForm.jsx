@@ -27,7 +27,6 @@ const TransportationBookingForm = ({
 
       await onBookingSubmit(bookingData);
     } catch (error) {
-      console.error("Error submitting transportation booking:", error);
     } finally {
       setLoading(false);
     }

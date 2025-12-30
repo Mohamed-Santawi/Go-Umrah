@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
+
 import ProductCard from "../components/ProductCard";
+import StoreProductModal from "../components/StoreProductModal";
 import Hero from "../components/Hero";
 import storeHero from "../assets/islamic/store_hero.jpg";
 import { getStoreCategories } from "../services/storeCategoriesApi";
@@ -11,6 +12,8 @@ const StoreCategory = () => {
   const { categoryId } = useParams();
   const [category, setCategory] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [showProductModal, setShowProductModal] = useState(false);
 
   useEffect(() => {
     const fetchCategory = async () => {
@@ -37,7 +40,7 @@ const StoreCategory = () => {
             العودة إلى المتجر
           </Link>
         </main>
-        <Footer />
+
       </>
     );
   }
@@ -71,6 +74,7 @@ const StoreCategory = () => {
                 category.products.map((product) => (
                   <div key={product.id} className="col-md-4 mb-4">
                     <ProductCard
+                      id={product.id}
                       image={product.image}
                       title={product.title}
                       description={product.description}
@@ -79,6 +83,11 @@ const StoreCategory = () => {
                       rating={product.rating}
                       badge={product.badge}
                       badgeType={product.badgeType}
+                      isStoreProduct={true}
+                      onClick={() => {
+                        setSelectedProduct(product);
+                        setShowProductModal(true);
+                      }}
                     />
                   </div>
                 ))
@@ -90,10 +99,23 @@ const StoreCategory = () => {
             </div>
           </div>
         </section>
+
+        {/* Product Modal */}
+        {showProductModal && selectedProduct && (
+          <StoreProductModal
+            product={selectedProduct}
+            category={category}
+            onClose={() => {
+              setShowProductModal(false);
+              setSelectedProduct(null);
+            }}
+          />
+        )}
       </main>
-      <Footer />
+
     </>
   );
 };
 
 export default StoreCategory;
+

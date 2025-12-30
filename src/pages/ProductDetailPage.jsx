@@ -25,20 +25,14 @@ const ProductDetailPage = () => {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const productData = { id: docSnap.id, ...docSnap.data() };
-          console.log("Product data from Firestore:", productData);
-          console.log("Options array:", productData.options);
-          console.log("Options length:", productData.options?.length);
-          console.log(
-            "Options condition check:",
-            productData.options && productData.options.length > 0
-          );
+
           setProduct(productData);
         } else {
           setError("لم يتم العثور على المنتج.");
         }
       } catch (err) {
         setError("فشل في تحميل المنتج.");
-        console.error(err);
+
       }
       setLoading(false);
     };
@@ -49,13 +43,13 @@ const ProductDetailPage = () => {
       try {
         const parsedOrder = JSON.parse(orderStr);
         setUserOrder(parsedOrder);
-        console.log("Loaded userOrder from localStorage:", parsedOrder);
+
       } catch (e) {
-        console.error("Failed to parse userOrder from localStorage", e);
+
       }
     } else {
       setUserOrder(null);
-      console.log("No userOrder found in localStorage for", productId);
+
     }
   }, [productId]);
 

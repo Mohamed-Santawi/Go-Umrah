@@ -2,7 +2,10 @@ import React, { useState, useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import AdminLayout from "../components/AdminLayout";
 import ImageUploader from "../components/ImageUploader";
-import { db } from "../firebase/config";
+import { db, auth } from "../firebase/config";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   collection,
   addDoc,
@@ -33,6 +36,8 @@ const AdminHotels = () => {
     options: [],
     weekendEnabled: false,
     weekendDays: [4, 5], // Thursday (4), Friday (5)
+    availableFrom: "",
+    availableTo: "",
   });
 
   const availableAmenities = [
@@ -50,9 +55,36 @@ const AdminHotels = () => {
     "المساعدة",
   ];
 
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Auth check with permissions
   useEffect(() => {
-    fetchHotels();
-  }, []);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch hotels
+      fetchHotels();
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname]);
 
   const fetchHotels = async () => {
     try {
@@ -77,7 +109,7 @@ const AdminHotels = () => {
 
       setHotels(hotelsData);
     } catch (error) {
-      console.error("Error fetching hotels:", error);
+
     } finally {
       setLoading(false);
     }
@@ -161,19 +193,15 @@ const AdminHotels = () => {
     if (!file) return "";
     const storage = getStorage();
     const storageRef = ref(storage, `hotels/${Date.now()}_${file.name}`);
-    console.log(
-      "[DEBUG] Uploading file to storageRef:",
-      storageRef.fullPath,
-      storageRef.bucket
-    );
+
     try {
       const uploadResult = await uploadBytes(storageRef, file);
-      console.log("[DEBUG] Upload success:", uploadResult);
+
       const url = await getDownloadURL(storageRef);
-      console.log("[DEBUG] Download URL:", url);
+
       return url;
     } catch (err) {
-      console.error("[DEBUG] Upload error:", err);
+
       throw err;
     }
   };
@@ -183,7 +211,7 @@ const AdminHotels = () => {
     try {
       let imageUrl = "";
       if (formData.images.length > 0 && formData.images[0].file) {
-        console.log("[DEBUG] About to upload image:", formData.images[0].file);
+
         imageUrl = await uploadImage(formData.images[0].file);
       } else if (formData.images.length > 0 && formData.images[0].url) {
         imageUrl = formData.images[0].url;
@@ -216,10 +244,10 @@ const AdminHotels = () => {
         weekendDays: Array.isArray(formData.weekendDays)
           ? formData.weekendDays
           : [4, 5],
+        availableFrom: formData.availableFrom || "",
+        availableTo: formData.availableTo || "",
         createdAt: new Date().toISOString(),
       };
-      console.log("[DEBUG] About to save hotelData to Firestore:", hotelData);
-      console.log("[DEBUG] Form data weekend prices:", formData.weekendPrices);
 
       if (editingHotel) {
         // Update in the same collection where the hotel was originally saved
@@ -244,12 +272,14 @@ const AdminHotels = () => {
         options: [],
         weekendEnabled: false,
         weekendDays: [4, 5],
+        availableFrom: "",
+        availableTo: "",
       });
       setShowForm(false);
       setEditingHotel(null);
       fetchHotels();
     } catch (error) {
-      console.error("Error saving hotel:", error);
+
       alert("حدث خطأ أثناء حفظ الفندق");
     }
   };
@@ -278,6 +308,8 @@ const AdminHotels = () => {
       options: hotel.options || [],
       weekendEnabled: hotel.weekendEnabled || false,
       weekendDays: hotel.weekendDays || [4, 5],
+      availableFrom: hotel.availableFrom || "",
+      availableTo: hotel.availableTo || "",
     });
     setShowForm(true);
   };
@@ -289,7 +321,7 @@ const AdminHotels = () => {
         await deleteDoc(doc(db, collectionName, hotel.id));
         fetchHotels();
       } catch (error) {
-        console.error("Error deleting hotel:", error);
+
         alert("حدث خطأ أثناء حذف الفندق");
       }
     }
@@ -310,6 +342,8 @@ const AdminHotels = () => {
       options: [],
       weekendEnabled: false,
       weekendDays: [4, 5],
+      availableFrom: "",
+      availableTo: "",
     });
     setEditingHotel(null);
     setShowForm(false);
@@ -692,6 +726,41 @@ const AdminHotels = () => {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Availability Dates */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    متاح من تاريخ
+                  </label>
+                  <input
+                    type="date"
+                    name="availableFrom"
+                    value={formData.availableFrom}
+                    onChange={handleInputChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    اتركه فارغاً إذا كان الفندق متاح دائماً
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    متاح حتى تاريخ
+                  </label>
+                  <input
+                    type="date"
+                    name="availableTo"
+                    value={formData.availableTo}
+                    onChange={handleInputChange}
+                    min={formData.availableFrom}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[hsl(173,100%,25%)] focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    اتركه فارغاً إذا كان الفندق متاح دائماً
+                  </p>
+                </div>
               </div>
 
               <div className="flex gap-2">

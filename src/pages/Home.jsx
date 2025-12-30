@@ -1,9 +1,9 @@
-import React from "react";
+﻿import React from "react";
 import kaaba from "../assets/islamic/kaaba_tawaf.jpg";
 import mainHero from "../assets/hero-main.jpeg";
 import Services from "../components/Services";
 import WhyChooseUs from "../components/WhyChooseUs";
-import Footer from "../components/Footer";
+
 import Header from "../components/Header";
 import Hero from "../components/Hero";
 import { Helmet } from "react-helmet-async";
@@ -39,9 +39,10 @@ const Home = () => {
         <Services motion={motion} />
         <WhyChooseUs motion={motion} />
       </motion.div>
-      <Footer />
+      
     </div>
   );
 };
 
 export default Home;
+

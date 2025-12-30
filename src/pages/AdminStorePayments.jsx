@@ -19,6 +19,12 @@ import {
   getCustomerEmail,
   formatPhoneNumber,
 } from "../utils/userProfileUtils";
+import { formatGregorianDateTime } from "../utils/dateTimeUtils";
+import { generateOrderId, calculateCreationOrder } from "../utils/orderUtils";
+import { hasAdminAccess, checkPagePermission } from "../utils/adminAuth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../firebase/config";
+import { useLocation } from "react-router-dom";
 
 const AdminStorePayments = () => {
   const [storeOrders, setStoreOrders] = useState([]);
@@ -37,7 +43,7 @@ const AdminStorePayments = () => {
       (doc) => {
         if (doc.exists() && doc.data().rate) {
           const rate = doc.data().rate;
-          console.log("Exchange rate updated from Firestore:", rate);
+
           setExchangeRate(rate);
         } else {
           // If no settings document exists, create it with default rate
@@ -46,15 +52,15 @@ const AdminStorePayments = () => {
             updatedAt: new Date().toISOString(),
           })
             .then(() => {
-              console.log("Created default exchange rate settings");
+
             })
             .catch((err) => {
-              console.error("Error creating default exchange rate:", err);
+
             });
         }
       },
       (error) => {
-        console.error("Error listening to exchange rate changes:", error);
+
       }
     );
 
@@ -76,14 +82,34 @@ const AdminStorePayments = () => {
   ];
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!currentUser || currentUser.email !== "taw3iaaa@gmail.com") {
-      navigate("/admin/login");
-      return;
-    }
-    fetchStoreOrders();
-  }, [currentUser, navigate]);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin/login");
+        return;
+      }
+
+      const hasAccess = await hasAdminAccess(user);
+      if (!hasAccess) {
+        navigate("/admin/login");
+        return;
+      }
+
+      // Check page-specific permission
+      const hasPagePermission = await checkPagePermission(user, location.pathname);
+      if (!hasPagePermission) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      // User has permission, fetch data
+      fetchStoreOrders();
+    });
+
+    return () => unsubscribe();
+  }, [navigate, location.pathname]);
 
   const fetchStoreOrders = async () => {
     try {
@@ -115,13 +141,33 @@ const AdminStorePayments = () => {
           return dateB - dateA;
         });
 
-      console.log("Fetched store orders:", ordersData);
-      if (ordersData.length === 0) {
-        console.log("No store orders found in the bookings collection");
+      // Calculate creation order and generate order IDs
+      const allStoreOrdersQuery = query(
+        collection(db, "bookings"),
+        where("productType", "==", "store")
+      );
+      const allStoreOrdersSnapshot = await getDocs(allStoreOrdersQuery);
+      const allStoreOrders = allStoreOrdersSnapshot.docs.map((docSnapshot) => ({
+        id: docSnapshot.id,
+        ...docSnapshot.data(),
+      }));
+
+      const ordersWithOrderId = ordersData.map((order) => {
+        const creationOrder = calculateCreationOrder(order.id, allStoreOrders);
+        const orderId = generateOrderId(order, creationOrder);
+        return {
+          ...order,
+          creationOrder,
+          orderId,
+        };
+      });
+
+      if (ordersWithOrderId.length === 0) {
+
       }
-      setStoreOrders(ordersData);
+      setStoreOrders(ordersWithOrderId);
     } catch (err) {
-      console.error("Error fetching store orders:", err);
+
       setError("حدث خطأ في تحميل البيانات");
     } finally {
       setLoading(false);
@@ -130,7 +176,6 @@ const AdminStorePayments = () => {
 
   const handleStatusChange = async (orderId, newStatus, type) => {
     try {
-      console.log("Updating store order status:", { orderId, newStatus, type });
 
       const orderRef = doc(db, "bookings", orderId);
       const updateField = type === "order" ? "orderStatus" : "paymentStatus";
@@ -138,7 +183,7 @@ const AdminStorePayments = () => {
       // Get the current order data
       const order = storeOrders.find((o) => o.id === orderId);
       if (!order) {
-        console.error("Store order not found:", orderId);
+
         return;
       }
 
@@ -157,8 +202,6 @@ const AdminStorePayments = () => {
         updateData.orderStatus = "completed";
       }
 
-      console.log("Updating store order with data:", updateData);
-
       // Update Firestore
       await updateDoc(orderRef, updateData);
 
@@ -173,10 +216,6 @@ const AdminStorePayments = () => {
                   undefined,
               }
             : o
-        );
-        console.log(
-          "Updated store order state:",
-          updatedOrders.find((o) => o.id === orderId)
         );
         return updatedOrders;
       });
@@ -196,7 +235,7 @@ const AdminStorePayments = () => {
       // Refresh the data
       await fetchStoreOrders();
     } catch (err) {
-      console.error("Error updating store order status:", err);
+
       setError("حدث خطأ في تحديث الحالة");
     }
   };
@@ -212,7 +251,7 @@ const AdminStorePayments = () => {
           prevOrders.filter((order) => order.id !== orderId)
         );
       } catch (err) {
-        console.error("Error deleting store order:", err);
+
         setError("حدث خطأ في حذف الطلب");
       }
     }
@@ -277,10 +316,11 @@ const AdminStorePayments = () => {
             <table className="min-w-full">
               <thead>
                 <tr className="bg-gray-50 text-gray-600 text-sm">
+                  <th className="py-3 px-4 text-right">رقم الطلب</th>
                   <th className="py-3 px-4 text-right">اسم العميل</th>
                   <th className="py-3 px-4 text-right">رقم الهاتف</th>
                   <th className="py-3 px-4 text-right">المنتج</th>
-                  <th className="py-3 px-4 text-right">تاريخ الطلب</th>
+                  <th className="py-3 px-4 text-right">التاريخ</th>
                   <th className="py-3 px-4 text-right">السعر</th>
                   <th className="py-3 px-4 text-right">صورة الإيصال</th>
                   <th className="py-3 px-4 text-right">حالة الطلب</th>
@@ -291,6 +331,11 @@ const AdminStorePayments = () => {
               <tbody className="divide-y divide-gray-100">
                 {storeOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
+                    <td className="py-3 px-4 text-sm">
+                      <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">
+                        {order.orderId || "غير محدد"}
+                      </span>
+                    </td>
                     <td className="py-3 px-4 relative group text-sm">
                       <div className="flex items-center">
                         <span>{getCustomerName(order)}</span>
@@ -323,14 +368,21 @@ const AdminStorePayments = () => {
                     </td>
                     <td className="py-3 px-4 text-sm">{order.productName}</td>
                     <td className="py-3 px-4 text-sm">
-                      {new Date(order.createdAt).toLocaleDateString(
-                        "ar-EG-u-ca-gregory",
-                        {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "numeric",
-                        }
-                      )}
+                      {(() => {
+                        const { date, time } = formatGregorianDateTime(
+                          order.createdAt || order.updatedAt
+                        );
+                        return (
+                          <div className="flex flex-col leading-tight">
+                            <span className="font-medium text-gray-800">
+                              {date}
+                            </span>
+                            <span className="text-xs text-gray-500" dir="ltr">
+                              {time}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-4 font-bold text-sm text-[hsl(173,100%,25%)]">
                       {order.selectedBank === "egyptian"
@@ -373,10 +425,7 @@ const AdminStorePayments = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new store order status:",
-                              newStatus
-                            );
+
                             setStoreOrders((prevOrders) =>
                               prevOrders.map((o) =>
                                 o.id === order.id
@@ -430,10 +479,7 @@ const AdminStorePayments = () => {
                           }
                           onChange={(e) => {
                             const newStatus = e.target.value;
-                            console.log(
-                              "Selected new store payment status:",
-                              newStatus
-                            );
+
                             setStoreOrders((prevOrders) =>
                               prevOrders.map((o) =>
                                 o.id === order.id

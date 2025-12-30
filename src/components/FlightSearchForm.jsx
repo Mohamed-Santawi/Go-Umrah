@@ -16,6 +16,7 @@ const FlightSearchForm = ({ onSearch }) => {
   const { currentUser } = useAuth();
   const [formData, setFormData] = useState({});
   const [dynamicFields, setDynamicFields] = useState([]);
+  const [allFields, setAllFields] = useState([]); // All fields including static
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
@@ -69,12 +70,6 @@ const FlightSearchForm = ({ onSearch }) => {
     { code: "ESB", name: "أنقرة" },
     { code: "AYT", name: "أنطاليا" },
     { code: "ADB", name: "إزمير" },
-    // Iran
-    { code: "IKA", name: "طهران الإمام الخميني" },
-    { code: "THR", name: "طهران مهرآباد" },
-    { code: "MHD", name: "مشهد" },
-    { code: "SYZ", name: "شيراز" },
-    { code: "TBZ", name: "تبريز" },
     // Iraq
     { code: "BGW", name: "بغداد الدولي" },
     { code: "BSR", name: "البصرة" },
@@ -85,8 +80,6 @@ const FlightSearchForm = ({ onSearch }) => {
     // Yemen
     { code: "SAH", name: "صنعاء الدولي" },
     { code: "ADE", name: "عدن" },
-    // Palestine
-    { code: "TLV", name: "تل أبيب بن غوريون" },
   ];
 
   // Get today's date in YYYY-MM-DD format for date validation
@@ -154,26 +147,87 @@ const FlightSearchForm = ({ onSearch }) => {
       const configDoc = await getDoc(doc(db, "flightFormFields", "config"));
       if (configDoc.exists()) {
         const fields = configDoc.data().fields || [];
-        setDynamicFields(fields);
+
+        // Sort fields by order
+        const sortedFields = [...fields].sort((a, b) => (a.order || 0) - (b.order || 0));
+
+        // Separate static and dynamic fields
+        const staticFields = sortedFields.filter((f) => f.isStatic);
+        const dynamicOnlyFields = sortedFields.filter((f) => !f.isStatic);
+
+        setAllFields(sortedFields);
+        setDynamicFields(dynamicOnlyFields);
 
         // Initialize form data with default values
-        const initialData = {};
-        fields.forEach((field) => {
-          if (field.type === "checkbox") {
-            initialData[field.label] = [];
-          } else if (field.type === "file" || field.type === "image") {
-            initialData[field.label] = null;
+        const initialData = {
+          // Set defaults for static fields
+          from: "",
+          to: "",
+          tripType: "oneWay",
+          departureDate: "",
+          returnDate: "",
+          adults: 1,
+          children: 0,
+          infants: 0,
+          cabinClass: "economy",
+        };
+
+        sortedFields.forEach((field) => {
+          // Map static field IDs to form data keys
+          if (field.isStatic) {
+            if (field.id === "static_from") {
+              initialData.from = "";
+            } else if (field.id === "static_to") {
+              initialData.to = "";
+            } else if (field.id === "static_tripType") {
+              initialData.tripType = field.options?.[0]?.value || "oneWay";
+            } else if (field.id === "static_departureDate") {
+              initialData.departureDate = "";
+            } else if (field.id === "static_returnDate") {
+              initialData.returnDate = "";
+            } else if (field.id === "static_adults") {
+              initialData.adults = 1;
+            } else if (field.id === "static_children") {
+              initialData.children = 0;
+            } else if (field.id === "static_infants") {
+              initialData.infants = 0;
+            } else if (field.id === "static_cabinClass") {
+              initialData.cabinClass = field.options?.[0]?.value || "economy";
+            }
           } else {
-            initialData[field.label] = "";
+            // Dynamic fields use label as key
+            if (field.type === "checkbox") {
+              initialData[field.label] = [];
+            } else if (field.type === "file" || field.type === "image") {
+              initialData[field.label] = null;
+            } else {
+              initialData[field.label] = "";
+            }
           }
         });
         setFormData(initialData);
       }
     } catch (error) {
-      console.error("Error loading dynamic fields:", error);
+
     } finally {
       setLoading(false);
     }
+  };
+
+  // Helper to get form data key from field
+  const getFieldDataKey = (field) => {
+    if (field.isStatic) {
+      if (field.id === "static_from") return "from";
+      if (field.id === "static_to") return "to";
+      if (field.id === "static_tripType") return "tripType";
+      if (field.id === "static_departureDate") return "departureDate";
+      if (field.id === "static_returnDate") return "returnDate";
+      if (field.id === "static_adults") return "adults";
+      if (field.id === "static_children") return "children";
+      if (field.id === "static_infants") return "infants";
+      if (field.id === "static_cabinClass") return "cabinClass";
+    }
+    return field.label;
   };
 
   const handleInputChange = (fieldName, value) => {
@@ -256,10 +310,10 @@ const FlightSearchForm = ({ onSearch }) => {
 
     // Required field validation
     if (!formData.from) {
-      newErrors.from = "يرجى اختيار مطار المغادرة";
+      newErrors.from = "يرجى إدخال مطار المغادرة";
     }
     if (!formData.to) {
-      newErrors.to = "يرجى اختيار مطار الوصول";
+      newErrors.to = "يرجى إدخال مطار الوصول";
     }
     if (!formData.departureDate) {
       newErrors.departureDate = "يرجى اختيار تاريخ المغادرة";
@@ -333,7 +387,7 @@ const FlightSearchForm = ({ onSearch }) => {
       setFormData({});
       setErrors({});
     } catch (error) {
-      console.error("Error submitting form:", error);
+
       alert("حدث خطأ أثناء إرسال النموذج");
     } finally {
       setIsSubmitting(false);
@@ -342,7 +396,8 @@ const FlightSearchForm = ({ onSearch }) => {
 
   const renderField = (field) => {
     const fieldId = `field-${field.id}`;
-    const hasError = errors[field.label];
+    const fieldDataKey = getFieldDataKey(field);
+    const hasError = errors[fieldDataKey];
 
     switch (field.type) {
       case "text":
@@ -353,8 +408,8 @@ const FlightSearchForm = ({ onSearch }) => {
             <input
               type={field.type}
               id={fieldId}
-              value={formData[field.label] || ""}
-              onChange={(e) => handleInputChange(field.label, e.target.value)}
+              value={formData[fieldDataKey] || ""}
+              onChange={(e) => handleInputChange(fieldDataKey, e.target.value)}
               placeholder={field.placeholder || ""}
               required={field.required}
               className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
@@ -376,11 +431,11 @@ const FlightSearchForm = ({ onSearch }) => {
             <input
               type="number"
               id={fieldId}
-              value={formData[field.label] || ""}
-              onChange={(e) => handleInputChange(field.label, e.target.value)}
+              value={formData[fieldDataKey] || ""}
+              onChange={(e) => handleInputChange(fieldDataKey, e.target.value)}
               placeholder={field.placeholder || ""}
               required={field.required}
-              min="0"
+              min={field.id === "static_adults" ? "1" : "0"}
               className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                 hasError ? "border-red-500" : "border-gray-300"
               }`}
@@ -395,15 +450,19 @@ const FlightSearchForm = ({ onSearch }) => {
         );
 
       case "date":
+        const isReturnDate = field.id === "static_returnDate";
+        const minDate = isReturnDate
+          ? (formData.departureDate || getTodayDate())
+          : getTodayDate();
         return (
           <div>
             <input
               type="date"
               id={fieldId}
-              value={formData[field.label] || ""}
-              onChange={(e) => handleInputChange(field.label, e.target.value)}
+              value={formData[fieldDataKey] || ""}
+              onChange={(e) => handleInputChange(fieldDataKey, e.target.value)}
               required={field.required}
-              min={getTodayDate()}
+              min={minDate}
               className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                 hasError ? "border-red-500" : "border-gray-300"
               }`}
@@ -418,18 +477,19 @@ const FlightSearchForm = ({ onSearch }) => {
         );
 
       case "select":
+        const defaultValue = field.id === "static_tripType" ? "oneWay" : (field.id === "static_cabinClass" ? "economy" : "");
         return (
           <div>
             <select
               id={fieldId}
-              value={formData[field.label] || ""}
-              onChange={(e) => handleInputChange(field.label, e.target.value)}
+              value={formData[fieldDataKey] || defaultValue}
+              onChange={(e) => handleInputChange(fieldDataKey, e.target.value)}
               required={field.required}
               className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                 hasError ? "border-red-500" : "border-gray-300"
               }`}
             >
-              <option value="">{field.placeholder || "اختر..."}</option>
+              {!field.required && <option value="">{field.placeholder || "اختر..."}</option>}
               {field.options?.map((option, index) => (
                 <option key={index} value={option.value}>
                   {option.label}
@@ -458,9 +518,9 @@ const FlightSearchForm = ({ onSearch }) => {
                     type="radio"
                     name={fieldId}
                     value={option.value}
-                    checked={formData[field.label] === option.value}
+                    checked={formData[fieldDataKey] === option.value}
                     onChange={(e) =>
-                      handleInputChange(field.label, e.target.value)
+                      handleInputChange(fieldDataKey, e.target.value)
                     }
                     required={field.required}
                     className="text-blue-600"
@@ -490,12 +550,12 @@ const FlightSearchForm = ({ onSearch }) => {
                   <input
                     type="checkbox"
                     value={option.value}
-                    checked={(formData[field.label] || []).includes(
+                    checked={(formData[fieldDataKey] || []).includes(
                       option.value
                     )}
                     onChange={(e) =>
                       handleCheckboxChange(
-                        field.label,
+                        fieldDataKey,
                         option.value,
                         e.target.checked
                       )
@@ -520,8 +580,8 @@ const FlightSearchForm = ({ onSearch }) => {
           <div>
             <textarea
               id={fieldId}
-              value={formData[field.label] || ""}
-              onChange={(e) => handleInputChange(field.label, e.target.value)}
+              value={formData[fieldDataKey] || ""}
+              onChange={(e) => handleInputChange(fieldDataKey, e.target.value)}
               placeholder={field.placeholder || ""}
               required={field.required}
               rows="3"
@@ -544,25 +604,25 @@ const FlightSearchForm = ({ onSearch }) => {
             <div className="space-y-2">
               <ImageUploader
                 images={
-                  formData[field.label]
+                  formData[fieldDataKey]
                     ? [
                         {
-                          url: formData[field.label].preview,
-                          name: formData[field.label].name,
+                          url: formData[fieldDataKey].preview,
+                          name: formData[fieldDataKey].name,
                         },
                       ]
                     : []
                 }
-                onUpload={handleImageUpload(field.label)}
-                onRemove={handleImageRemove(field.label)}
+                onUpload={handleImageUpload(fieldDataKey)}
+                onRemove={handleImageRemove(fieldDataKey)}
                 multiple={false}
                 label={field.placeholder || "اضغط أو اسحب الصورة هنا للرفع"}
                 accept="image/*"
               />
-              {formData[field.label] && (
+              {formData[fieldDataKey] && (
                 <div className="mt-2">
                   <p className="text-sm text-green-600">
-                    ✓ تم اختيار الملف: {formData[field.label].name}
+                    ✓ تم اختيار الملف: {formData[fieldDataKey].name}
                   </p>
                 </div>
               )}
@@ -585,17 +645,17 @@ const FlightSearchForm = ({ onSearch }) => {
                 id={fieldId}
                 accept="*/*"
                 onChange={(e) =>
-                  handleFileChange(field.label, e.target.files[0])
+                  handleFileChange(fieldDataKey, e.target.files[0])
                 }
                 required={field.required}
                 className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 ${
                   hasError ? "border-red-500" : "border-gray-300"
                 }`}
               />
-              {formData[field.label] && (
+              {formData[fieldDataKey] && (
                 <div className="mt-2">
                   <p className="text-sm text-green-600">
-                    ✓ تم اختيار الملف: {formData[field.label].name}
+                    ✓ تم اختيار الملف: {formData[fieldDataKey].name}
                   </p>
                 </div>
               )}
@@ -629,196 +689,31 @@ const FlightSearchForm = ({ onSearch }) => {
         className="bg-white rounded-lg shadow-lg p-8"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Static Fields - Always show these */}
-          <div className="md:col-span-2 lg:col-span-1">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              من
-            </label>
-            <select
-              value={formData.from || ""}
-              onChange={(e) => handleInputChange("from", e.target.value)}
-              required
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                errors.from ? "border-red-500" : "border-gray-300"
-              }`}
-            >
-              <option value="">اختر المطار</option>
-              {airports.map((airport) => (
-                <option key={airport.code} value={airport.code}>
-                  {airport.name}
-                </option>
-              ))}
-            </select>
-            {errors.from && (
-              <p className="text-red-500 text-sm mt-1 flex items-center">
-                <FaExclamationTriangle className="mr-1" />
-                {errors.from}
-              </p>
-            )}
-          </div>
+          {/* All Fields (Static + Dynamic) - Rendered dynamically */}
+          {allFields.map((field) => {
+            // Skip return date if trip type is not roundTrip
+            if (field.id === "static_returnDate" && formData.tripType !== "roundTrip") {
+              return null;
+            }
 
-          <div className="md:col-span-2 lg:col-span-1">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              إلى
-            </label>
-            <select
-              value={formData.to || ""}
-              onChange={(e) => handleInputChange("to", e.target.value)}
-              required
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                errors.to ? "border-red-500" : "border-gray-300"
-              }`}
-            >
-              <option value="">اختر المطار</option>
-              {airports.map((airport) => (
-                <option key={airport.code} value={airport.code}>
-                  {airport.name}
-                </option>
-              ))}
-            </select>
-            {errors.to && (
-              <p className="text-red-500 text-sm mt-1 flex items-center">
-                <FaExclamationTriangle className="mr-1" />
-                {errors.to}
-              </p>
-            )}
-          </div>
+            const fieldDataKey = getFieldDataKey(field);
+            const fieldError = errors[fieldDataKey];
 
-          <div className="md:col-span-2 lg:col-span-1">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              نوع الرحلة
-            </label>
-            <select
-              value={formData.tripType || "oneWay"}
-              onChange={(e) => handleInputChange("tripType", e.target.value)}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="oneWay">ذهاب فقط</option>
-              <option value="roundTrip">ذهاب وعودة</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              تاريخ المغادرة
-            </label>
-            <input
-              type="date"
-              value={formData.departureDate || ""}
-              onChange={(e) =>
-                handleInputChange("departureDate", e.target.value)
-              }
-              required
-              min={getTodayDate()}
-              className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                errors.departureDate ? "border-red-500" : "border-gray-300"
-              }`}
-            />
-            {errors.departureDate && (
-              <p className="text-red-500 text-sm mt-1 flex items-center">
-                <FaExclamationTriangle className="mr-1" />
-                {errors.departureDate}
-              </p>
-            )}
-          </div>
-
-          {formData.tripType === "roundTrip" && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                تاريخ العودة
-              </label>
-              <input
-                type="date"
-                value={formData.returnDate || ""}
-                onChange={(e) =>
-                  handleInputChange("returnDate", e.target.value)
+            return (
+              <div
+                key={field.id}
+                className={
+                  field.type === "textarea" ? "md:col-span-2 lg:col-span-3" : ""
                 }
-                required
-                min={formData.departureDate || getTodayDate()}
-                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.returnDate ? "border-red-500" : "border-gray-300"
-                }`}
-              />
-              {errors.returnDate && (
-                <p className="text-red-500 text-sm mt-1 flex items-center">
-                  <FaExclamationTriangle className="mr-1" />
-                  {errors.returnDate}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              عدد البالغين
-            </label>
-            <input
-              type="number"
-              value={formData.adults || 1}
-              onChange={(e) => handleInputChange("adults", e.target.value)}
-              min="1"
-              required
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              عدد الأطفال
-            </label>
-            <input
-              type="number"
-              value={formData.children || 0}
-              onChange={(e) => handleInputChange("children", e.target.value)}
-              min="0"
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              عدد الرضع
-            </label>
-            <input
-              type="number"
-              value={formData.infants || 0}
-              onChange={(e) => handleInputChange("infants", e.target.value)}
-              min="0"
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              فئة المقعد
-            </label>
-            <select
-              value={formData.cabinClass || "economy"}
-              onChange={(e) => handleInputChange("cabinClass", e.target.value)}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="economy">الاقتصادية</option>
-              <option value="premiumEconomy">الاقتصادية المميزة</option>
-              <option value="business">رجال الأعمال</option>
-              <option value="first">الدرجة الأولى</option>
-            </select>
-          </div>
-
-          {/* Dynamic Fields */}
-          {dynamicFields.map((field) => (
-            <div
-              key={field.id}
-              className={
-                field.type === "textarea" ? "md:col-span-2 lg:col-span-3" : ""
-              }
-            >
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                {field.label}
-                {field.required && <span className="text-red-500 mr-1">*</span>}
-              </label>
-              {renderField(field)}
-            </div>
-          ))}
+              >
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  {field.label}
+                  {field.required && <span className="text-red-500 mr-1">*</span>}
+                </label>
+                {renderField(field)}
+              </div>
+            );
+          })}
         </div>
 
         <div className="mt-8 text-center">

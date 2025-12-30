@@ -1,8 +1,14 @@
-import React, { useState } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Header from "../components/Header";
-import { FaEye, FaEyeSlash, FaChevronDown } from "react-icons/fa";
+import {
+  FaEye,
+  FaEyeSlash,
+  FaChevronDown,
+  FaCheck,
+  FaTimes,
+} from "react-icons/fa";
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -18,6 +24,14 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordValidation, setPasswordValidation] = useState({
+    length: false,
+    uppercase: false,
+    lowercase: false,
+    number: false,
+    special: false,
+  });
+  const [progress, setProgress] = useState(0);
   const navigate = useNavigate();
   const { register } = useAuth();
 
@@ -51,6 +65,39 @@ const Register = () => {
     return cleanPhone.length >= 8 && cleanPhone.length <= 15;
   };
 
+  // Password validation function
+  const validatePassword = (password) => {
+    const validation = {
+      length: password.length >= 8,
+      uppercase: /[A-Z]/.test(password),
+      lowercase: /[a-z]/.test(password),
+      number: /\d/.test(password),
+      special: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    };
+    setPasswordValidation(validation);
+    return Object.values(validation).every(Boolean);
+  };
+
+  // Calculate progress based on form completion
+  const calculateProgress = () => {
+    let completedFields = 0;
+    const totalFields = 6; // fullName, email, phone, password, confirmPassword, countryCode
+
+    if (formData.fullName.trim()) completedFields++;
+    if (formData.email.trim()) completedFields++;
+    if (formData.phone.trim()) completedFields++;
+    if (formData.password.trim()) completedFields++;
+    if (formData.confirmPassword.trim()) completedFields++;
+    if (formData.countryCode) completedFields++;
+
+    return Math.round((completedFields / totalFields) * 100);
+  };
+
+  // Update progress when form data changes
+  useEffect(() => {
+    setProgress(calculateProgress());
+  }, [formData]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -62,6 +109,13 @@ const Register = () => {
         ...formData,
         [name]: cleanValue,
       });
+    } else if (name === "password") {
+      setFormData({
+        ...formData,
+        [name]: value,
+      });
+      // Validate password when it changes
+      validatePassword(value);
     } else {
       setFormData({
         ...formData,
@@ -108,6 +162,11 @@ const Register = () => {
       return;
     }
 
+    if (!validatePassword(formData.password)) {
+      setError("كلمة المرور يجب أن تحتوي على حرف كبير وحرف صغير ورقم ورمز خاص");
+      return;
+    }
+
     if (formData.password !== formData.confirmPassword) {
       setError("كلمات المرور غير متطابقة");
       return;
@@ -128,7 +187,7 @@ const Register = () => {
         fullPhoneNumber
       );
 
-      navigate("/");
+      navigate("/home");
     } catch (error) {
       if (error.code === "auth/email-already-in-use") {
         setError("البريد الإلكتروني مستخدم بالفعل");
@@ -154,6 +213,24 @@ const Register = () => {
             <p className="text-gray-600">
               انضم إلينا اليوم واستمتع بخدماتنا المميزة
             </p>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="mb-6">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-medium text-gray-700">
+                تقدم التسجيل
+              </span>
+              <span className="text-sm font-medium text-[hsl(173,100%,25%)]">
+                {progress}%
+              </span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div
+                className="bg-[hsl(173,100%,25%)] h-2 rounded-full transition-all duration-300 ease-in-out"
+                style={{ width: `${progress}%` }}
+              ></div>
+            </div>
           </div>
 
           {error && (
@@ -300,6 +377,87 @@ const Register = () => {
                 </button>
               </div>
             </div>
+
+            {/* Password Validation Indicators */}
+            {formData.password && (
+              <div className="mt-3 space-y-2">
+                <div className="text-sm font-medium text-gray-700 mb-2">
+                  متطلبات كلمة المرور:
+                </div>
+                <div className="space-y-1">
+                  <div
+                    className={`flex items-center gap-2 text-sm ${
+                      passwordValidation.length
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    {passwordValidation.length ? (
+                      <FaCheck className="h-3 w-3" />
+                    ) : (
+                      <FaTimes className="h-3 w-3" />
+                    )}
+                    <span>8 أحرف على الأقل</span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-2 text-sm ${
+                      passwordValidation.uppercase
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    {passwordValidation.uppercase ? (
+                      <FaCheck className="h-3 w-3" />
+                    ) : (
+                      <FaTimes className="h-3 w-3" />
+                    )}
+                    <span>حرف كبير واحد على الأقل</span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-2 text-sm ${
+                      passwordValidation.lowercase
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    {passwordValidation.lowercase ? (
+                      <FaCheck className="h-3 w-3" />
+                    ) : (
+                      <FaTimes className="h-3 w-3" />
+                    )}
+                    <span>حرف صغير واحد على الأقل</span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-2 text-sm ${
+                      passwordValidation.number
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    {passwordValidation.number ? (
+                      <FaCheck className="h-3 w-3" />
+                    ) : (
+                      <FaTimes className="h-3 w-3" />
+                    )}
+                    <span>رقم واحد على الأقل</span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-2 text-sm ${
+                      passwordValidation.special
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    {passwordValidation.special ? (
+                      <FaCheck className="h-3 w-3" />
+                    ) : (
+                      <FaTimes className="h-3 w-3" />
+                    )}
+                    <span>رمز خاص واحد على الأقل</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div>
               <label

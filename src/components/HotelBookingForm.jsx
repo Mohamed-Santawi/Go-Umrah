@@ -35,7 +35,6 @@ const HotelBookingForm = ({
 
       await onBookingSubmit(bookingData);
     } catch (error) {
-      console.error("Error submitting hotel booking:", error);
     } finally {
       setLoading(false);
     }

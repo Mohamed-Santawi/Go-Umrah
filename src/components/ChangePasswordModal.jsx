@@ -65,8 +65,6 @@ const ChangePasswordModal = ({ isOpen, onClose }) => {
       }, 2000);
 
     } catch (error) {
-      console.error("Error changing password:", error);
-
       if (error.code === "auth/wrong-password") {
         setError("كلمة المرور الحالية غير صحيحة");
       } else if (error.code === "auth/weak-password") {
