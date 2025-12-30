@@ -7,6 +7,28 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == "taw3iaaa@gmail.com";
     }
 
+    // Check if user is a team member
+    // First check by document ID (authUid), then check by authUid field
+    function isTeamMember() {
+      return request.auth != null && (
+        // Check if document exists with document ID = uid
+        exists(/databases/$(database)/documents/workTeamMembers/$(request.auth.uid)) ||
+        // Check if any document has authUid field matching current user's uid
+        // Note: This requires a query, which is not directly supported in rules
+        // So we'll rely on document ID matching
+        false
+      );
+    }
+
+    // Check if user has full access (fullAccess: true in workTeamMembers)
+    function isFullAccessAdmin() {
+      return request.auth != null && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/workTeamMembers/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/workTeamMembers/$(request.auth.uid)).data.permissions.fullAccess == true)
+      );
+    }
+
     // Settings collection - public read, admin write
     match /settings/{document=**} {
       allow read: if true;
@@ -113,6 +135,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /hajjFormFields/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /hotelFormFields/{document} {
       allow read: if true;
       allow write: if isAdmin();
@@ -208,8 +235,8 @@ service cloud.firestore {
     }
 
     match /bookings/{bookingId} {
-      // Allow reading bookings
-      allow read: if true;
+      // Allow reading bookings - public read, but team members also have access
+      allow read: if true || isTeamMember();
 
       // Allow creating bookings (for both authenticated and guest users)
       allow create: if
@@ -232,7 +259,7 @@ service cloud.firestore {
           // Users can update their own bookings with restrictions
           (resource.data.userId == request.auth.uid &&
            request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['selectedBank', 'receiptImage', 'updatedAt', 'paymentStatus', 'orderStatus', 'exchangeRate']) &&
+              .hasOnly(['selectedBank', 'receiptImage', 'updatedAt', 'paymentStatus', 'orderStatus', 'exchangeRate', 'umrahSubmissionId', 'hajjSubmissionId', 'isHajjProduct', 'isUmrahProduct']) &&
            // Either not changing payment status or setting it to pending_review
            (!request.resource.data.diff(resource.data).affectedKeys().hasAll(['paymentStatus']) ||
             request.resource.data.paymentStatus == "pending_review") &&
@@ -243,11 +270,30 @@ service cloud.firestore {
         );
     }
 
-    // Umrah form submissions collection - allow users to create submissions, admin can read/write all
+    // Umrah form submissions collection - allow users to create submissions, admin and team members can read/write all
     match /umrahFormSubmissions/{submissionId} {
-      allow read: if isAdmin(); // Only admin can read all submissions
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid; // Users can create their own submissions
-      allow update, delete: if isAdmin(); // Only admin can update/delete
+      allow read: if isAdmin() || isTeamMember(); // Admin and team members can read all submissions
+      allow create: if
+        // Users can create their own submissions
+        (request.auth != null && request.resource.data.userId == request.auth.uid) ||
+        // Allow creation from payment flow (when bookingId is present)
+        (request.auth != null && request.resource.data.bookingId != null) ||
+        // Allow creation for authenticated users (fallback for payment flow)
+        (request.auth != null);
+      allow update, delete: if isAdmin() || isTeamMember(); // Admin and team members can update/delete
+    }
+
+    // Hajj form submissions collection - allow users to create submissions, admin and team members can read/write all
+    match /alhajFormSubmissions/{submissionId} {
+      allow read: if isAdmin() || isTeamMember(); // Admin and team members can read all submissions
+      allow create: if
+        // Users can create their own submissions
+        (request.auth != null && request.resource.data.userId == request.auth.uid) ||
+        // Allow creation from payment flow (when bookingId is present)
+        (request.auth != null && request.resource.data.bookingId != null) ||
+        // Allow creation for authenticated users (fallback for payment flow)
+        (request.auth != null);
+      allow update, delete: if isAdmin() || isTeamMember(); // Admin and team members can update/delete
     }
 
     // Advertisements collection - allow users to create advertisements, admin can read/write all
@@ -263,9 +309,50 @@ service cloud.firestore {
       allow write: if isAdmin(); // Only admin can write
     }
 
-    // Admin-only access to other collections
+
+    // Advertising requests collection - allow anyone to create requests, admin can read/write all
+    match /advertisingRequests/{requestId} {
+      allow read: if isAdmin(); // Only admin can read all requests
+      allow create: if true; // Anyone can create advertising requests (no auth required)
+      allow update, delete: if isAdmin(); // Only admin can update/delete
+    }
+
+    // Store carts collection - users can read/write their own carts, admin can read/write all
+    match /storeCarts/{cartId} {
+      allow read: if isAdmin() ||
+        (request.auth != null && resource.data.userId == request.auth.uid);
+      allow create: if request.auth != null &&
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() ||
+        (request.auth != null && resource.data.userId == request.auth.uid);
+    }
+
+    // Work team members collection - admin and fullAccess admins can read/write all, team members can read their own data
+    match /workTeamMembers/{memberId} {
+      // Allow admin and fullAccess admins to read all documents (including list queries)
+      allow read: if isAdmin() || isFullAccessAdmin();
+      // Allow team members to read their own document only
+      allow get: if request.auth != null &&
+        (request.auth.uid == memberId || resource.data.authUid == request.auth.uid);
+      // Allow admin and fullAccess admins to create, update, and delete all documents
+      // Also allow users to create their own document (when they're being added by admin)
+      allow create: if isAdmin() || isFullAccessAdmin() ||
+        (request.auth != null &&
+         request.auth.uid == memberId &&
+         request.resource.data.authUid == request.auth.uid &&
+         request.resource.data.email == request.auth.token.email);
+      allow update: if isAdmin() || isFullAccessAdmin();
+      allow delete: if isAdmin() || isFullAccessAdmin();
+    }
+
+    // Work team groups collection - admin and fullAccess admins can read/write all
+    match /workTeamGroups/{groupId} {
+      allow read, write: if isAdmin() || isFullAccessAdmin();
+    }
+
+    // Admin-only access to other collections (main admin or fullAccess team members)
     match /{document=**} {
-      allow read, write: if request.auth != null && request.auth.token.email == "taw3iaaa@gmail.com";
+      allow read, write: if isAdmin() || isFullAccessAdmin();
     }
   }
 }
